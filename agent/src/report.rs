@@ -385,6 +385,7 @@ mod tests {
         let profile = Profile {
             name: "Budi".into(),
             mascot: Mascot::Fox,
+            hats: None,
         };
         let control = Control {
             profile: Some(profile.clone()),

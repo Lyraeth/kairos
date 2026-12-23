@@ -1,4 +1,4 @@
-import type { MascotKind, Presence } from '@/types/presence';
+import type { MascotKind, Presence, Season } from '@/types/presence';
 
 export type Language = 'id' | 'en';
 
@@ -43,6 +43,7 @@ export interface Text {
     /** Lines stay under about 36 characters, so they fit on one row on a phone. */
     mascotLines: Record<Topic, [string, string, string]>;
     mascotAppLine: (app: string) => string;
+    mascotSeasonLines: Record<Season, string[]>;
     mascotCries: Record<MascotKind, string>;
     mascotReplies: (cry: string) => string[];
     mascotSleepyReplies: string[];
@@ -110,6 +111,10 @@ const id: Text = {
         idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
     },
     mascotAppLine: (app) => `${app} mulu dari tadi`,
+    mascotSeasonLines: {
+        christmas: ['topinya kegedean dikit', 'kadonya boleh taruh di sini', 'jangan deploy pas liburan ya'],
+        newyear: ['resolusi gua: tidur lebih banyak', 'selamat tahun baru!', 'tahun baru, bug-nya masih yang lama'],
+    },
     mascotCries: {
         cat: 'mew!',
         fox: 'yip!',
@@ -187,6 +192,10 @@ const en: Text = {
         idle: ['just chilling', 'click me if you dare', 'what should we do now'],
     },
     mascotAppLine: (app) => `${app} again, huh`,
+    mascotSeasonLines: {
+        christmas: ['this hat is a bit big', 'presents go right here', 'no deploys over the holidays'],
+        newyear: ['my resolution: more naps', 'happy new year!', 'new year, same old bugs'],
+    },
     mascotCries: {
         cat: 'mew!',
         fox: 'yip!',

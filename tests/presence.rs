@@ -1,7 +1,9 @@
-use app::presence::{CurrentPresence, Mascot, State};
+use app::presence::{CurrentPresence, Mascot, Season, State};
 use laravel::storage;
 use laravel::task;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
+use serde_json::Value;
 
 fn app_with_token() -> Application {
     app::testing::configure()
@@ -501,4 +503,47 @@ async fn the_badge_follows_the_status_without_details(app: Application) {
             .assert_dont_see("secret");
         app.get("/badge.svg?lang=id").await.assert_see(indonesian);
     }
+}
+
+#[test]
+fn seasons_last_a_few_days() {
+    for (year, month, day, season) in [
+        (2026, 12, 19, None),
+        (2026, 12, 20, Some(Season::Christmas)),
+        (2026, 12, 26, Some(Season::Christmas)),
+        (2026, 12, 27, None),
+        (2026, 12, 31, Some(Season::NewYear)),
+        (2027, 1, 2, Some(Season::NewYear)),
+        (2027, 1, 3, None),
+    ] {
+        assert_eq!(Season::on(date(year, month, day)), season, "{year}-{month}-{day}");
+    }
+}
+
+#[laravel::test(app = app_with_token)]
+async fn the_mascot_dresses_up_unless_the_owner_turned_it_off(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+    let hat = "class=\"festive\"";
+    let choose = async |hats: Value| {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(json!({ "state": "offline", "profile": { "name": "Budi", "mascot": "fox", "hats": hats } }))
+            .await
+            .assert_no_content();
+    };
+
+    app.travel_to(date(2026, 6, 15).at(12, 0, 0, 0).in_tz("UTC").unwrap());
+    app.get("/").await.assert_inertia().equals("season", Value::Null);
+    app.get("/badge.svg").await.assert_dont_see_html(hat);
+
+    app.travel_to(date(2026, 12, 23).at(12, 0, 0, 0).in_tz("UTC").unwrap());
+    app.get("/").await.assert_inertia().equals("season", "christmas");
+    app.get("/badge.svg").await.assert_see_html(hat);
+
+    choose(json!(false)).await;
+    app.get("/").await.assert_inertia().equals("season", Value::Null);
+    app.get("/badge.svg").await.assert_dont_see_html(hat);
+
+    choose(Value::Null).await;
+    app.get("/").await.assert_inertia().equals("season", "christmas");
 }

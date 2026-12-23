@@ -10,7 +10,7 @@ pub async fn show(current: Inject<CurrentPresence>) -> Page {
 
     inertia::render(
         "Presence/Show",
-        props! { presence => current.get(), now => laravel::now().timestamp() },
+        props! { presence => current.get(), now => laravel::now().timestamp(), season => current.season() },
     )
 }
 

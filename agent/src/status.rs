@@ -11,6 +11,7 @@ use crate::config::{self, Config};
 use crate::control::Control;
 use crate::language::tr;
 use crate::limits::{self, Limits, Window};
+use crate::profile::Profile;
 use crate::report::Report;
 use crate::sensors;
 use crate::today::OnlineToday;
@@ -95,6 +96,14 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             || tr!("not set, run `kairos init`", "belum diatur, jalankan `kairos init`"),
             |profile| format!("{} ({})", profile.name, profile.mascot.id()),
         ),
+    );
+    row(
+        tr!("Seasons", "Musiman"),
+        if control.profile.as_ref().is_none_or(Profile::has_hats) {
+            tr!("the mascot dresses up", "mascot pakai topi")
+        } else {
+            tr!("no hats", "tanpa topi")
+        },
     );
     row(
         "Agent",

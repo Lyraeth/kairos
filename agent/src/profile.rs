@@ -14,6 +14,9 @@ const NAME_LIMIT: usize = 30;
 pub struct Profile {
     pub name: String,
     pub mascot: Mascot,
+    /// `false` when the mascot must not dress up for Christmas and New Year.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hats: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, ValueEnum)]
@@ -37,11 +40,20 @@ impl Default for Profile {
         Self {
             name: clean_name(&user).unwrap_or_else(|_| "kairos".into()),
             mascot: Mascot::Cat,
+            hats: None,
         }
     }
 }
 
 impl Profile {
+    pub fn has_hats(&self) -> bool {
+        self.hats != Some(false)
+    }
+
+    pub fn set_hats(&mut self, is_on: bool) {
+        self.hats = (!is_on).then_some(false);
+    }
+
     pub fn rename(&mut self, name: &str) -> Result<()> {
         self.name = clean_name(name)?;
 
@@ -134,6 +146,7 @@ mod tests {
         let current = Profile {
             name: "lyraeth".into(),
             mascot: Mascot::Duck,
+            hats: None,
         };
 
         current.ask(&mut input.as_bytes(), &mut Vec::new()).unwrap()

@@ -16,6 +16,9 @@
     --border: light-dark(#dedede, #2e2e2e);
     --ring: light-dark(#b8502f, #e58a6b);
     --primary: light-dark(#b8502f, #e58a6b);
+    --festive: light-dark(#c8102e, #f0465a);
+    --gold: light-dark(#d99a00, #f2c14e);
+    --snow: #c4c4c4;
 }
 
 @theme inline {
@@ -27,6 +30,9 @@
     --color-border: var(--border);
     --color-ring: var(--ring);
     --color-primary: var(--primary);
+    --color-festive: var(--festive);
+    --color-gold: var(--gold);
+    --color-snow: var(--snow);
 
     --font-sans: 'JetBrains Mono Variable', ui-monospace, monospace;
     --font-pixel: 'Pixelify Sans', ui-monospace, monospace;

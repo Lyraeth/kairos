@@ -15,6 +15,7 @@ pub async fn show(current: Inject<CurrentPresence>) -> laravel::Result<EventStre
                 .send(Json(json!({
                     "presence": current.get(),
                     "viewers": current.public_viewers(),
+                    "season": current.season(),
                     "now": laravel::now().timestamp(),
                 })))
                 .await?;

@@ -1,5 +1,8 @@
 export type MascotKind = 'cat' | 'fox' | 'duck' | 'owl' | 'chicken' | 'cow' | 'goat' | 'deer' | 'monkey';
 
+/** Dresses the mascot up for a few days. */
+export type Season = 'christmas' | 'newyear';
+
 export interface LimitWindow {
     used_percentage: number;
     resets_at: string;

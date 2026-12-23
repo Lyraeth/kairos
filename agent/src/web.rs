@@ -34,6 +34,7 @@ enum Change {
     Today { on: bool },
     Tokens { on: bool },
     Viewers { on: bool },
+    Seasons { on: bool },
     AllApps { on: bool },
     AddProject { folder: String, name: Option<String> },
     RemoveProject { folder: PathBuf },
@@ -54,6 +55,7 @@ struct Settings {
     today: bool,
     tokens: bool,
     viewers: bool,
+    seasons: bool,
     all_apps: bool,
     online_minutes: u64,
     projects: Vec<Project>,
@@ -187,8 +189,9 @@ impl Change {
                 language.use_everywhere();
             }
             Self::Profile { name, mascot } => {
-                let mut profile = Profile { name, mascot };
-                profile.rename(&profile.name.clone())?;
+                let mut profile = control.profile.clone().unwrap_or_default();
+                profile.rename(&name)?;
+                profile.mascot = mascot;
                 control.profile = Some(profile);
             }
             Self::Note { text, minutes } => {
@@ -206,6 +209,7 @@ impl Change {
             Self::Today { on } => control.shows_today = on,
             Self::Tokens { on } => control.shows_tokens = on,
             Self::Viewers { on } => control.shows_viewers = on,
+            Self::Seasons { on } => control.profile.get_or_insert_default().set_hats(on),
             Self::AllApps { on } => control.shows_all_apps = on,
             Self::AddProject { folder, name } => {
                 let name = name.filter(|name| !name.trim().is_empty());
@@ -250,6 +254,7 @@ impl Settings {
             today: control.shows_today,
             tokens: control.shows_tokens,
             viewers: control.shows_viewers,
+            seasons: control.profile.as_ref().is_none_or(Profile::has_hats),
             all_apps: control.shows_all_apps,
             online_minutes: OnlineToday::load().minutes(),
             profile: control.profile.unwrap_or_default(),

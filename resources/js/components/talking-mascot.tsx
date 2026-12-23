@@ -6,7 +6,7 @@ import { Mascot, type Pose } from '@/components/mascot';
 import { Fade } from '@/components/motion';
 import { speak } from '@/lib/mascot-voice';
 import type { Text, Topic } from '@/lib/text';
-import type { MascotKind, Presence } from '@/types/presence';
+import type { MascotKind, Presence, Season } from '@/types/presence';
 
 const lineMilliseconds = 12_000;
 const replyMilliseconds = 4_000;
@@ -19,12 +19,13 @@ const crouching: Keyframe = { transform: 'scaleY(0.7)' };
 interface Props {
     presence: Presence;
     pose: Pose;
+    season: Season | null;
     /** `null` unless the owner shares it, and the mascot must then not hint at it. */
     viewers: number | null;
 }
 
 /** The mascot, commenting on what its owner is doing and answering when clicked. */
-export function TalkingMascot({ presence, pose, viewers }: Props) {
+export function TalkingMascot({ presence, pose, season, viewers }: Props) {
     const text = useText();
     const { mascot } = presence.profile;
     const isAsleep = presence.state === 'offline';
@@ -40,7 +41,7 @@ export function TalkingMascot({ presence, pose, viewers }: Props) {
         return () => clearTimeout(next);
     }, [turn, isReply]);
 
-    const choices = isReply ? repliesFor(text, mascot, isAsleep) : linesFor(text, presence, viewers);
+    const choices = isReply ? repliesFor(text, mascot, isAsleep) : linesFor(text, presence, season, viewers);
     const line = choices[turn % choices.length] ?? '';
 
     const answer = () => {
@@ -68,14 +69,14 @@ export function TalkingMascot({ presence, pose, viewers }: Props) {
                 aria-label={text.greetMascot}
                 className="w-24 cursor-pointer outline-offset-4 outline-ring focus-visible:outline-2 sm:w-36"
             >
-                <ChangingMascot kind={mascot} pose={pose} />
+                <ChangingMascot kind={mascot} pose={pose} season={season} />
             </button>
         </>
     );
 }
 
 /** Crouches with its eyes closed, changes, and stands up again. */
-function ChangingMascot({ kind, pose }: { kind: MascotKind; pose: Pose }) {
+function ChangingMascot({ kind, pose, season }: { kind: MascotKind; pose: Pose; season: Season | null }) {
     const frame = useRef<HTMLSpanElement>(null);
     const [shown, setShown] = useState({ kind, pose });
     const isChanging = shown.kind !== kind || shown.pose !== pose;
@@ -104,7 +105,7 @@ function ChangingMascot({ kind, pose }: { kind: MascotKind; pose: Pose }) {
 
     return (
         <span ref={frame} className="block origin-bottom">
-            <Mascot kind={shown.kind} pose={shown.pose} isBlinking={isChanging} />
+            <Mascot kind={shown.kind} pose={shown.pose} season={season} isBlinking={isChanging} />
         </span>
     );
 }
@@ -128,16 +129,20 @@ function BubbleTail() {
 }
 
 /** Takes turns between everything going on, so no topic is repeated while another one waits. */
-function linesFor(text: Text, presence: Presence, viewers: number | null) {
+function linesFor(text: Text, presence: Presence, season: Season | null, viewers: number | null) {
     const topics = topicsFor(presence);
     if (presence.state !== 'offline' && viewers !== null && viewers > 1) topics.push('crowd');
 
     const { state, app } = presence;
     const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
 
+    const seasonLines = state !== 'offline' && season ? text.mascotSeasonLines[season] : [];
+
     return [
+        ...seasonLines.slice(0, 1),
         ...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => text.mascotLines[topic][round])),
         ...appLines,
+        ...seasonLines.slice(1),
     ];
 }
 

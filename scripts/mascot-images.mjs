@@ -1,5 +1,5 @@
 // Draws every mascot for use outside the page: an image for shared links into public/previews/,
-// and the pixels of each pose for the badge into resources/mascots.json.
+// and the pixels of each pose, with and without a hat, for the badge into resources/mascots.json.
 // Run `node scripts/mascot-images.mjs` after adding or changing a mascot.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
@@ -34,17 +34,20 @@ const vite = await createServer({
 });
 
 try {
-    const { Mascot, mascots } = await vite.ssrLoadModule('/resources/js/components/mascot.tsx');
+    const { Mascot, mascots, seasons } = await vite.ssrLoadModule('/resources/js/components/mascot.tsx');
 
     await mkdir('public/previews', { recursive: true });
 
-    const render = (kind, pose) => renderToStaticMarkup(createElement(Mascot, { kind, pose }));
-    const badges = {};
+    const render = (kind, pose, season) => renderToStaticMarkup(createElement(Mascot, { kind, pose, season }));
+    const byName = (names, describe) => Object.fromEntries(names.map((name) => [name, describe(name)]));
 
-    for (const kind of mascots) {
-        await writeFile(`public/previews/${kind}.png`, draw(render(kind, 'idle')));
-        badges[kind] = Object.fromEntries(poses.map((pose) => [pose, pixelsOf(render(kind, pose))]));
-    }
+    for (const kind of mascots) await writeFile(`public/previews/${kind}.png`, draw(render(kind, 'idle')));
+
+    const badges = byName(['plain', ...seasons], (season) =>
+        byName(mascots, (kind) =>
+            byName(poses, (pose) => pixelsOf(render(kind, pose, season === 'plain' ? null : season))),
+        ),
+    );
 
     await writeFile('resources/mascots.json', `${JSON.stringify(badges, null, 4)}\n`);
 } finally {

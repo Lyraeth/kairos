@@ -1,4 +1,4 @@
-import type { MascotKind } from '@/types/presence';
+import type { MascotKind, Season } from '@/types/presence';
 
 export type Pose = 'idle' | 'typing' | 'music' | 'away' | 'sleeping';
 
@@ -8,9 +8,14 @@ const ink = 'fill-foreground';
 const gap = 'fill-card';
 const soft = 'fill-muted-foreground';
 const accent = 'fill-primary';
+const festive = 'fill-festive';
+const gold = 'fill-gold';
+const snow = 'fill-snow';
 
 interface Shape {
     head: Pixels[];
+    /** On top of the head, where a hat covers it. */
+    crest?: Pixels[];
     body: Pixels[];
     openEyes: Pixels[];
     sideEyes: Pixels[];
@@ -102,14 +107,16 @@ const fox: Shape = {
 
 const duck: Shape = {
     head: [
-        [8, -1, 2, 1, ink],
-        [7, 0, 2, 1, ink],
         [5, 1, 6, 1, ink],
         [4, 2, 8, 1, ink],
         [3, 3, 10, 4, ink],
         [4, 7, 8, 1, ink],
         [6, 5, 4, 1, accent],
         [5, 6, 6, 1, accent],
+    ],
+    crest: [
+        [8, -1, 2, 1, ink],
+        [7, 0, 2, 1, ink],
     ],
     body: [
         [5, 8, 6, 1, ink],
@@ -182,15 +189,17 @@ const owl: Shape = {
 
 const chicken: Shape = {
     head: [
-        [6, -2, 1, 1, accent],
-        [8, -2, 1, 1, accent],
-        [6, -1, 5, 1, accent],
         [5, 0, 6, 1, soft],
         [4, 1, 8, 1, soft],
         [3, 2, 10, 5, soft],
         [4, 7, 8, 1, soft],
         [7, 4, 2, 2, ink],
         [7, 6, 2, 2, accent],
+    ],
+    crest: [
+        [6, -2, 1, 1, accent],
+        [8, -2, 1, 1, accent],
+        [6, -1, 5, 1, accent],
     ],
     body: [
         [1, 7, 1, 3, soft],
@@ -397,6 +406,25 @@ const shapes: Record<MascotKind, Shape> = { cat, fox, duck, owl, chicken, cow, g
 
 export const mascots = Object.keys(shapes) as MascotKind[];
 
+// Every head has room for a hat between the ears or horns, just above the eyes.
+const hats: Record<Season, Pixels[]> = {
+    christmas: [
+        [8, -2, 3, 1, festive],
+        [6, -1, 5, 1, festive],
+        [5, 0, 6, 1, festive],
+        [11, -1, 1, 1, snow],
+        [5, 1, 6, 1, snow],
+    ],
+    newyear: [
+        [7, -2, 2, 1, festive],
+        [6, -1, 4, 1, gold],
+        [5, 0, 6, 1, festive],
+        [5, 1, 6, 1, gold],
+    ],
+};
+
+export const seasons = Object.keys(hats) as Season[];
+
 const laptop: Pixels[] = [
     [3, 8, 10, 1, gap],
     [3, 9, 10, 4, soft],
@@ -408,6 +436,15 @@ const mug: Pixels[] = [
     [14, 10, 3, 3, soft],
     [17, 11, 1, 1, soft],
 ];
+
+/** Puts the hat on, leaving out what would stick out from under it. */
+function dressed(shape: Shape, season: Season | null): Shape {
+    const { head, crest = [], headphones } = shape;
+    if (!season) return { ...shape, head: [...crest, ...head] };
+
+    const [, ...earCups] = headphones;
+    return { ...shape, head: [...head, ...hats[season]], headphones: earCups };
+}
 
 function drawingFor(shape: Shape, pose: Pose): { base: Pixels[]; frames: [Pixels[], Pixels[]] } {
     const { head, body, openEyes, sideEyes, closedEyes, headphones } = shape;
@@ -458,12 +495,13 @@ function drawingFor(shape: Shape, pose: Pose): { base: Pixels[]; frames: [Pixels
 interface Props {
     kind: MascotKind;
     pose: Pose;
+    season?: Season | null;
     isBlinking?: boolean;
     className?: string;
 }
 
-export function Mascot({ kind, pose, isBlinking = false, className }: Props) {
-    const shape = shapes[kind];
+export function Mascot({ kind, pose, season = null, isBlinking = false, className }: Props) {
+    const shape = dressed(shapes[kind], season);
     const { closedEyes } = shape;
     const { base, frames } = drawingFor(
         isBlinking ? { ...shape, openEyes: closedEyes, sideEyes: closedEyes } : shape,

@@ -5,13 +5,15 @@ use laravel::prelude::*;
 use laravel::view::{Html, View};
 use serde::{Deserialize, Serialize};
 
-use crate::presence::{ClaudeActivity, CurrentPresence, Presence, State};
+use crate::presence::{ClaudeActivity, CurrentPresence, Presence, Season, State};
 
 const TEXT_START: usize = 58;
 const PADDING: usize = 14;
 
-/// The pixels of every mascot in every pose, drawn by `scripts/mascot-images.mjs`.
-static MASCOTS: LazyLock<HashMap<String, HashMap<String, String>>> = LazyLock::new(|| {
+/// The pixels by season, mascot, and pose, drawn by `scripts/mascot-images.mjs`.
+type Drawings = HashMap<String, HashMap<String, HashMap<String, String>>>;
+
+static DRAWINGS: LazyLock<Drawings> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../resources/mascots.json")).expect("mascots.json should be valid")
 });
 
@@ -39,9 +41,10 @@ pub async fn show(current: Inject<CurrentPresence>, Query(appearance): Query<App
         .filter(|character| !character.is_control())
         .collect();
     let status = status(&presence, appearance.lang);
-    let mascot = MASCOTS
-        .get(&profile.mascot.id())
-        .and_then(|poses| poses.get(pose(&presence)))
+    let outfit = current.season().map_or("plain", Season::id);
+    let mascot = DRAWINGS
+        .get(outfit)
+        .and_then(|mascots| mascots.get(&profile.mascot.id())?.get(pose(&presence)))
         .cloned()
         .unwrap_or_default();
     let width = TEXT_START + text_width(&name).max(text_width(status)) + PADDING;

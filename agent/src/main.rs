@@ -52,6 +52,8 @@ enum Command {
     Name { name: Option<String> },
     /// Show or change the mascot
     Mascot { mascot: Option<Mascot> },
+    /// Let the mascot dress up for Christmas and New Year, or not
+    Seasons { visibility: Visibility },
     /// Show or change the language of the commands and settings page
     Language { language: Option<Language> },
     /// Run the agent in the background, now and at every login
@@ -217,6 +219,10 @@ fn main() -> Result<()> {
         Command::Mascot { mascot: Some(mascot) } => {
             change(|control| control.profile.get_or_insert_default().mascot = mascot)
         }
+        Command::Seasons { visibility } => change(|control| {
+            let profile = control.profile.get_or_insert_default();
+            profile.set_hats(visibility == Visibility::On);
+        }),
         Command::Language { language: None } => {
             let current = Control::load()?.language;
             for language in Language::value_variants() {

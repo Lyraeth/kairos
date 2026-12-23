@@ -46,6 +46,8 @@ const indonesian = {
     'Time online today': 'Total online hari ini',
     Viewers: 'Jumlah penonton',
     'How many have the page open, but not who they are': 'Berapa yang lagi buka halaman, tanpa info siapa',
+    'Seasonal hats': 'Topi musiman',
+    'The mascot dresses up for Christmas and New Year': 'Mascot pakai topi pas Natal dan Tahun Baru',
     'All apps': 'Semua aplikasi',
     'Except the ones hidden below': 'Kecuali yang disembunyikan di bawah',
     'Projects that may be named': 'Project yang namanya boleh tampil',

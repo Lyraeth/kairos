@@ -67,6 +67,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos run` | Run the agent in this terminal instead |
 | `kairos name "budi"` | Change the name on the page |
 | `kairos mascot fox` | Change the mascot: `cat`, `fox`, `duck`, `owl`, `chicken`, `cow`, `goat`, `deer`, or `monkey` |
+| `kairos seasons off` / `kairos seasons on` | Stop or let the mascot wear a hat on 20–26 December and 31 December–2 January |
 | `kairos language id` | Change the language of the commands and settings page: `en`, the default, or `id`. Visitors choose their own on the page |
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |

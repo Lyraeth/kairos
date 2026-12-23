@@ -116,6 +116,11 @@ fn changes_are_saved_even_while_the_server_is_down() {
     assert_eq!(control["paused"], true);
     assert_eq!(control["music_hidden"], true);
     assert_eq!(control["profile"], json!({ "name": "Budi", "mascot": "fox" }));
+
+    let (_, settings) = web.change(json!({ "change": "seasons", "on": false }));
+    assert_eq!(settings["seasons"], false);
+    let (_, settings) = web.change(json!({ "change": "profile", "name": "Budi", "mascot": "cow" }));
+    assert_eq!(settings["seasons"], false);
 }
 
 #[test]

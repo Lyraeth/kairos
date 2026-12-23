@@ -5,6 +5,8 @@ use laravel::prelude::*;
 use laravel::storage;
 use laravel::storage::NotFound;
 use laravel::task;
+use laravel::time::civil::Date;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
@@ -102,6 +104,16 @@ impl CurrentPresence {
         MAX_VIEWERS - self.seats.available_permits()
     }
 
+    /// What the mascot dresses up for today, unless the owner turned that off.
+    pub fn season(&self) -> Option<Season> {
+        if self.profile().hats == Some(false) {
+            return None;
+        }
+
+        // The server runs on the owner's computer, so this is the owner's date...
+        Season::on(laravel::now().with_time_zone(TimeZone::system()).date())
+    }
+
     /// The number of viewers, or `None` unless the owner shares it.
     pub fn public_viewers(&self) -> Option<usize> {
         self.get().shows_viewers?.then(|| self.viewers())
@@ -160,6 +172,9 @@ pub struct Profile {
     #[validate(required, max_length(30))]
     pub name: String,
     pub mascot: Mascot,
+    /// `false` when the mascot must not dress up for the season.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hats: Option<bool>,
 }
 
 impl Default for Profile {
@@ -167,6 +182,7 @@ impl Default for Profile {
         Self {
             name: "kairos".into(),
             mascot: Mascot::Cat,
+            hats: None,
         }
     }
 }
@@ -211,6 +227,30 @@ impl Mascot {
     /// The name used in reports and files.
     pub fn id(self) -> String {
         format!("{self:?}").to_lowercase()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Season {
+    Christmas,
+    NewYear,
+}
+
+impl Season {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Christmas => "christmas",
+            Self::NewYear => "newyear",
+        }
+    }
+
+    pub fn on(date: Date) -> Option<Self> {
+        match (date.month(), date.day()) {
+            (12, 20..=26) => Some(Self::Christmas),
+            (12, 31) | (1, 1..=2) => Some(Self::NewYear),
+            _ => None,
+        }
     }
 }
 
@@ -372,6 +412,7 @@ impl Presence {
             profile: Some(Profile {
                 name: "lyraeth".into(),
                 mascot,
+                hats: None,
             }),
             ..presence
         }

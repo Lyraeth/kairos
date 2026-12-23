@@ -73,6 +73,9 @@ fn indonesian(help: &str) -> Option<&'static str> {
         }
         "Show or change the name on the page" => "Lihat atau ganti nama yang tampil",
         "Show or change the mascot" => "Lihat atau ganti mascot",
+        "Let the mascot dress up for Christmas and New Year, or not" => {
+            "Mascot pakai topi pas Natal dan Tahun Baru, atau tidak"
+        }
         "Show or change the language of the commands and settings page" => {
             "Lihat atau ganti bahasa perintah dan halaman pengaturan"
         }

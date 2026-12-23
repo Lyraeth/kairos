@@ -9,11 +9,12 @@ import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import type { Connection, Text } from '@/lib/text';
-import type { LimitWindow, MascotKind, Presence } from '@/types/presence';
+import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
 
 interface Snapshot {
     presence: Presence;
     now: string;
+    season: Season | null;
     /** Only sent by the live stream, and only while the owner shares it. */
     viewers?: number | null;
 }
@@ -51,7 +52,7 @@ export default function Show(props: Props) {
 
 function PresencePage({ preview = false, ...initial }: Props) {
     const text = useText();
-    const { presence, now, viewers, connection } = usePresence(initial, !preview);
+    const { presence, now, season, viewers, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
     const shownConnection = preview ? 'live' : connection;
@@ -68,7 +69,12 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         <Corners />
 
                         <header className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 sm:gap-x-8 sm:p-8">
-                            <TalkingMascot presence={current} pose={poseFor(current)} viewers={shownViewers} />
+                            <TalkingMascot
+                                presence={current}
+                                pose={poseFor(current)}
+                                season={season}
+                                viewers={shownViewers}
+                            />
 
                             <div className="flex min-w-0 flex-col items-start gap-2">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -376,7 +382,7 @@ function usePresence(initial: Snapshot, enabled: boolean) {
     const { start, stop } = usePoll(
         refreshMilliseconds,
         {
-            only: ['presence', 'now'],
+            only: ['presence', 'now', 'season'],
             onSuccess: () => setConnection((current) => (current === 'lost' ? 'polling' : current)),
         },
         { autoStart: false },

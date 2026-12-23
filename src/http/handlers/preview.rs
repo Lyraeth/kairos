@@ -1,12 +1,13 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::presence::{Mascot, Presence, Scenario};
+use crate::presence::{Mascot, Presence, Scenario, Season};
 
 #[laravel::query]
 pub struct Appearance {
     #[default = Mascot::Cat]
     mascot: Mascot,
+    season: Option<Season>,
 }
 
 pub async fn show(Params(scenario): Params<Scenario>, Query(appearance): Query<Appearance>) -> laravel::Result<Page> {
@@ -19,6 +20,7 @@ pub async fn show(Params(scenario): Params<Scenario>, Query(appearance): Query<A
         props! {
             presence => Presence::sample(scenario, appearance.mascot),
             viewers => 3,
+            season => appearance.season,
             now => laravel::now().timestamp(),
             preview => true,
         },
