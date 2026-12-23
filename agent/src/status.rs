@@ -110,6 +110,17 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
         &sensors::music().map_or("tidak ada".into(), |music| music.to_string()),
     );
     row(
+        "Aplikasi",
+        &match sensors::focused_app() {
+            Err(_) => "extension GNOME belum aktif, logout lalu login lagi".into(),
+            Ok(None) => "tidak ada".into(),
+            Ok(Some(focused)) => match control.public_app(&focused) {
+                Some(app) => app.name,
+                None => format!("{} (privat, tidak dikirim)", focused.name),
+            },
+        },
+    );
+    row(
         "Claude",
         &claude::sessions().first().map_or("tidak ada".into(), |session| {
             let activity = match session.activity {

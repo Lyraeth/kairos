@@ -1,6 +1,7 @@
 mod claude;
 mod config;
 mod control;
+mod editor;
 mod report;
 mod sensors;
 mod service;
@@ -9,9 +10,9 @@ mod status;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use std::{env, fs};
+use std::{env, fs, thread};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand, ValueEnum};
 
 use crate::config::Config;
@@ -60,6 +61,11 @@ enum Command {
         #[command(subcommand)]
         action: ProjectAction,
     },
+    /// Atur aplikasi yang boleh tampil
+    App {
+        #[command(subcommand)]
+        action: AppAction,
+    },
     /// Terima kejadian dari hook Claude Code
     #[command(hide = true)]
     Hook,
@@ -79,6 +85,29 @@ enum ProjectAction {
     /// Jadikan privat lagi
     Remove { folder: Option<PathBuf> },
     /// Lihat project yang diizinkan
+    List,
+}
+
+#[derive(Subcommand)]
+enum AppAction {
+    /// Tampilkan semua aplikasi, kecuali yang disembunyikan
+    Auto { mode: Visibility },
+    /// Jangan pernah tampilkan aplikasi ini
+    Hide { name: String },
+    /// Batalkan hide
+    Unhide { name: String },
+    /// Izinkan aplikasi yang kamu buka dalam 5 detik
+    Add {
+        /// Nama yang tampil, bawaannya nama aplikasi
+        #[arg(long)]
+        name: Option<String>,
+        /// Hitung sebagai ngoding
+        #[arg(long)]
+        editor: bool,
+    },
+    /// Sembunyikan lagi, pakai nama dari `kairos app list`
+    Remove { name: String },
+    /// Lihat pengaturan aplikasi
     List,
 }
 
@@ -115,6 +144,7 @@ fn main() -> Result<()> {
             change(|control| control.note = note)
         }
         Command::Project { action } => project(action),
+        Command::App { action } => app(action),
         Command::Hook => {
             // Claude Code must never notice a problem here...
             let _ = claude::record();
@@ -151,6 +181,50 @@ fn project(action: ProjectAction) -> Result<()> {
         ProjectAction::List => {
             for (folder, name) in Control::load()?.projects {
                 println!("{name:<20}{}", folder.display());
+            }
+            Ok(())
+        }
+    }
+}
+
+fn app(action: AppAction) -> Result<()> {
+    match action {
+        AppAction::Add { name, editor } => {
+            ensure!(
+                sensors::focused_app().is_ok(),
+                "extension GNOME belum aktif. Kalau baru dipasang, logout lalu login lagi"
+            );
+            println!("Buka aplikasinya sekarang, dibaca dalam 5 detik...");
+            thread::sleep(Duration::from_secs(5));
+
+            let focused = sensors::focused_app()?.context("tidak ada aplikasi yang aktif")?;
+            let name = name.unwrap_or(focused.name);
+            let mut control = Control::load()?;
+            control.allow_app(focused.id, &name, editor)?;
+            println!("{name} boleh tampil.");
+            change(|saved| saved.apps = control.apps)
+        }
+        AppAction::Remove { name } => {
+            let is_allowed = Control::load()?.apps.values().any(|app| app.name == name);
+            ensure!(is_allowed, "{name} tidak ada di daftar, cek `kairos app list`");
+            change(|control| control.apps.retain(|_, app| app.name != name))
+        }
+        AppAction::Auto { mode } => change(|control| control.shows_all_apps = mode == Visibility::On),
+        AppAction::Hide { name } => change(|control| control.hide_app(&name)),
+        AppAction::Unhide { name } => change(|control| control.unhide_app(&name)),
+        AppAction::List => {
+            let control = Control::load()?;
+            println!("Otomatis: {}", if control.shows_all_apps { "on" } else { "off" });
+
+            for app in control.apps.values() {
+                println!(
+                    "Diizinkan: {}{}",
+                    app.name,
+                    if app.is_editor { " (editor)" } else { "" }
+                );
+            }
+            for name in &control.hidden_apps {
+                println!("Disembunyikan: {name}");
             }
             Ok(())
         }

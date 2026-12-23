@@ -57,6 +57,17 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos status` | Show whether the agent and server are up, and every setting |
 | `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
+| `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
+| `kairos app hide` / `unhide` | Never show an app, given its name |
+| `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
 | `kairos preview` | Print exactly what is being sent |
 
 To show Claude Code activity, run `kairos hook` from the `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd` hooks in `~/.claude/settings.json`. It keeps only the session's folder, state, and times on this computer, never prompts or file names.
+
+To show the focused app, install the GNOME extension, then log out and back in:
+
+```shell
+gnome-extensions pack gnome-extension --out-dir /tmp --force
+gnome-extensions install --force /tmp/kairos@lyraeth.shell-extension.zip
+gnome-extensions enable kairos@lyraeth   # after logging back in
+```

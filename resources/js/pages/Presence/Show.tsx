@@ -57,7 +57,7 @@ export default function Show({ presence, now, preview = false }: Props) {
                             <dl>
                                 {coding && (
                                     <Row label="Ngoding" duration={elapsed(coding.since, now)}>
-                                        {coding.project ?? 'project privat'}
+                                        {coding.project ?? (claude ? 'project privat' : 'di editor')}
                                     </Row>
                                 )}
                                 {claude && (

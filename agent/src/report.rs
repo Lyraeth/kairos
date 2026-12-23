@@ -7,6 +7,7 @@ use serde::Serialize;
 use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
+use crate::editor;
 use crate::sensors::{self, Music};
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
@@ -19,6 +20,13 @@ pub struct Report {
     coding: Option<Coding>,
     claude: Option<Claude>,
     music: Option<Music>,
+    app: Option<ActiveApp>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct ActiveApp {
+    name: String,
+    since: Timestamp,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -50,6 +58,7 @@ impl Report {
             coding: None,
             claude: None,
             music: None,
+            app: None,
         }
     }
 
@@ -61,7 +70,29 @@ impl Report {
         let music = if control.music_hidden { None } else { sensors::music() };
         let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
 
-        Self::assemble(control, &claude::sessions(), music, is_idle)
+        let mut report = Self::assemble(control, &claude::sessions(), music, is_idle);
+
+        if !is_idle {
+            report.add_app(control);
+        }
+
+        report
+    }
+
+    fn add_app(&mut self, control: &Control) {
+        let focused = sensors::focused_app().ok().flatten();
+        let allowed = focused.and_then(|focused| Some((control.public_app(&focused)?, focused.since)));
+        let is_editor = allowed.as_ref().is_some_and(|(app, _)| app.is_editor);
+
+        self.app = allowed.map(|(app, since)| ActiveApp { name: app.name, since });
+
+        if let Some(editor_since) = editor::active_since(is_editor) {
+            let coding = self.coding.get_or_insert(Coding {
+                project: None,
+                since: editor_since,
+            });
+            coding.since = coding.since.min(editor_since);
+        }
     }
 
     pub fn send(&self, config: &Config) -> Result<()> {
@@ -114,6 +145,7 @@ impl Report {
                 since: session.since,
             }),
             music,
+            app: None,
         }
     }
 }

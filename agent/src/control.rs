@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -8,9 +8,27 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::sensors::FocusedApp;
 
 const NOTE_LIMIT: usize = 140;
 const PROJECT_LIMIT: usize = 100;
+const APP_LIMIT: usize = 100;
+const EDITORS: [&str; 14] = [
+    "code",
+    "code_code",
+    "codium",
+    "com.microsoft.vscode",
+    "com.visualstudio.code",
+    "com.vscodium.codium",
+    "cursor",
+    "dev.zed.zed",
+    "emacs",
+    "nvim",
+    "org.gnome.builder",
+    "sublime_text",
+    "vim",
+    "windsurf",
+];
 
 /// What the owner chose to share, changed by the CLI and read by the running agent.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -21,6 +39,18 @@ pub struct Control {
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,
+    /// Apps that may be shown publicly, by the identifier GNOME gives them.
+    pub apps: BTreeMap<String, AllowedApp>,
+    /// Shows every app that is not hidden, instead of only the allowed ones.
+    pub shows_all_apps: bool,
+    /// Lowercase names of apps that are never shown.
+    pub hidden_apps: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AllowedApp {
+    pub name: String,
+    pub is_editor: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -65,6 +95,43 @@ impl Control {
         Ok(())
     }
 
+    pub fn allow_app(&mut self, id: String, name: &str, is_editor: bool) -> Result<()> {
+        let name = name.trim();
+        ensure!(!name.is_empty(), "nama aplikasi kosong");
+        ensure!(
+            name.chars().count() <= APP_LIMIT,
+            "nama aplikasi maksimal {APP_LIMIT} karakter"
+        );
+        let name = name.into();
+        self.apps.insert(id, AllowedApp { name, is_editor });
+
+        Ok(())
+    }
+
+    pub fn hide_app(&mut self, name: &str) {
+        self.hidden_apps.insert(name.trim().to_lowercase());
+    }
+
+    pub fn unhide_app(&mut self, name: &str) {
+        self.hidden_apps.remove(&name.trim().to_lowercase());
+    }
+
+    /// How to show an app publicly, or `None` when it must stay private.
+    pub fn public_app(&self, focused: &FocusedApp) -> Option<AllowedApp> {
+        let allowed = self.apps.get(&focused.id).cloned();
+        let app = allowed.or_else(|| {
+            self.shows_all_apps.then(|| AllowedApp {
+                name: focused.name.chars().take(APP_LIMIT).collect(),
+                is_editor: is_known_editor(&focused.id),
+            })
+        })?;
+        let is_hidden = [&app.name, &focused.name]
+            .iter()
+            .any(|name| self.hidden_apps.contains(&name.to_lowercase()));
+
+        (!is_hidden).then_some(app)
+    }
+
     /// The public name for a folder, or `None` when it must stay private.
     pub fn project_name(&self, folder: &Path) -> Option<&str> {
         folder
@@ -98,6 +165,13 @@ impl Note {
 
         (!expired).then_some(self.text.as_str())
     }
+}
+
+fn is_known_editor(id: &str) -> bool {
+    let id = id.to_lowercase();
+    let id = id.trim_end_matches(".desktop");
+
+    EDITORS.contains(&id) || (id.starts_with("jetbrains-") && id != "jetbrains-toolbox")
 }
 
 pub fn parse_duration(input: &str) -> Result<Duration, String> {
@@ -150,6 +224,49 @@ mod tests {
         assert_eq!(control.project_name(Path::new("/work/secret")), Some("sesuatu"));
         assert_eq!(control.project_name(Path::new("/work/kairos-client")), None);
         assert_eq!(control.project_name(Path::new("/work")), None);
+    }
+
+    fn focused(id: &str, name: &str) -> FocusedApp {
+        FocusedApp {
+            id: id.into(),
+            name: name.into(),
+            since: jiff::Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    fn apps_stay_private_until_allowed_or_shown_automatically() {
+        let chrome = focused("google-chrome.desktop", "Google Chrome");
+        let mut control = Control::default();
+        assert_eq!(control.public_app(&chrome), None);
+
+        control.shows_all_apps = true;
+        assert_eq!(control.public_app(&chrome).unwrap().name, "Google Chrome");
+        assert!(!control.public_app(&chrome).unwrap().is_editor);
+    }
+
+    #[test]
+    fn hiding_wins_over_every_way_of_showing_an_app() {
+        let chrome = focused("google-chrome.desktop", "Google Chrome");
+        let mut control = Control {
+            shows_all_apps: true,
+            ..Control::default()
+        };
+        control.allow_app(chrome.id.clone(), "Browser", false).unwrap();
+
+        control.hide_app("google chrome");
+        assert_eq!(control.public_app(&chrome), None);
+
+        control.unhide_app("Google Chrome");
+        assert_eq!(control.public_app(&chrome).unwrap().name, "Browser");
+    }
+
+    #[test]
+    fn common_editors_are_recognised() {
+        assert!(is_known_editor("com.microsoft.VSCode.desktop"));
+        assert!(is_known_editor("jetbrains-rustrover-061b53c7.desktop"));
+        assert!(!is_known_editor("jetbrains-toolbox.desktop"));
+        assert!(!is_known_editor("google-chrome.desktop"));
     }
 
     #[test]
