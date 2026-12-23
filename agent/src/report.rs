@@ -30,6 +30,8 @@ pub struct Report {
     tokens_today: Option<Tokens>,
     music: Option<Music>,
     app: Option<ActiveApp>,
+    /// Tells the server whether the page may show how many people are watching.
+    shows_viewers: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -75,6 +77,7 @@ impl Report {
             tokens_today: None,
             music: None,
             app: None,
+            shows_viewers: false,
         }
     }
 
@@ -218,6 +221,7 @@ impl Report {
             tokens_today: None,
             music,
             app: None,
+            shows_viewers: control.shows_viewers,
         }
     }
 }
@@ -330,6 +334,16 @@ mod tests {
         control.shows_tokens = true;
         report.add_tokens(&control, tokens);
         assert_eq!(report.tokens_today, Some(tokens));
+    }
+
+    #[test]
+    fn viewers_stay_private_until_switched_on_and_while_paused() {
+        let mut control = Control::default();
+        assert!(!Report::assemble(&control, &[], None, false).shows_viewers);
+
+        control.shows_viewers = true;
+        assert!(Report::assemble(&control, &[], None, false).shows_viewers);
+        assert!(!Report::offline().shows_viewers);
     }
 
     fn editing(folder: &str) -> Report {

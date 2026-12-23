@@ -45,6 +45,8 @@ pub struct Control {
     pub shows_today: bool,
     /// Shows how many tokens Claude Code used today.
     pub shows_tokens: bool,
+    /// Shows how many people are watching the page.
+    pub shows_viewers: bool,
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,

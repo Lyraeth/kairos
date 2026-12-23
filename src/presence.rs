@@ -96,6 +96,16 @@ impl CurrentPresence {
         })
     }
 
+    /// How many people follow the page live, counting every tab.
+    pub fn viewers(&self) -> usize {
+        MAX_VIEWERS - self.seats.available_permits()
+    }
+
+    /// The number of viewers, or `None` unless the owner shares it.
+    pub fn public_viewers(&self) -> Option<usize> {
+        self.get().shows_viewers?.then(|| self.viewers())
+    }
+
     pub fn get(&self) -> Presence {
         let mut latest = self.latest.lock().unwrap_or_else(PoisonError::into_inner);
 
@@ -138,6 +148,9 @@ pub struct Presence {
     pub tokens_today: Option<Tokens>,
     pub music: Option<Music>,
     pub app: Option<ActiveApp>,
+    /// Lets the page show how many people are watching. Never public itself.
+    #[serde(skip_serializing)]
+    pub shows_viewers: Option<bool>,
 }
 
 #[laravel::input]
@@ -340,6 +353,7 @@ impl Presence {
             tokens_today: None,
             music: None,
             app: None,
+            shows_viewers: None,
         }
     }
 }

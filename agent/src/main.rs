@@ -65,6 +65,8 @@ enum Command {
     Today { visibility: Visibility },
     /// Tampilkan atau sembunyikan token Claude hari ini
     Tokens { visibility: Visibility },
+    /// Tampilkan atau sembunyikan jumlah orang yang lagi liat halaman
+    Viewers { visibility: Visibility },
     /// Lihat kondisi agent dan pengaturan, atau pasang pesan status
     Status {
         message: Option<String>,
@@ -192,6 +194,7 @@ fn main() -> Result<()> {
         },
         Command::Today { visibility } => change(|control| control.shows_today = visibility == Visibility::On),
         Command::Tokens { visibility } => change(|control| control.shows_tokens = visibility == Visibility::On),
+        Command::Viewers { visibility } => change(|control| control.shows_viewers = visibility == Visibility::On),
         Command::Status {
             message: None,
             clear: false,

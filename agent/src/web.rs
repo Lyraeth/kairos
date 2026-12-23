@@ -31,6 +31,7 @@ enum Change {
     Limits { on: bool },
     Today { on: bool },
     Tokens { on: bool },
+    Viewers { on: bool },
     AllApps { on: bool },
     AddProject { folder: String, name: Option<String> },
     RemoveProject { folder: PathBuf },
@@ -49,6 +50,7 @@ struct Settings {
     limits: bool,
     today: bool,
     tokens: bool,
+    viewers: bool,
     all_apps: bool,
     online_minutes: u64,
     projects: Vec<Project>,
@@ -169,6 +171,7 @@ impl Change {
             Self::Limits { on } => control.shows_limits = on,
             Self::Today { on } => control.shows_today = on,
             Self::Tokens { on } => control.shows_tokens = on,
+            Self::Viewers { on } => control.shows_viewers = on,
             Self::AllApps { on } => control.shows_all_apps = on,
             Self::AddProject { folder, name } => {
                 let name = name.filter(|name| !name.trim().is_empty());
@@ -208,6 +211,7 @@ impl Settings {
             limits: control.shows_limits,
             today: control.shows_today,
             tokens: control.shows_tokens,
+            viewers: control.shows_viewers,
             all_apps: control.shows_all_apps,
             online_minutes: OnlineToday::load().minutes(),
             profile: control.profile.unwrap_or_default(),

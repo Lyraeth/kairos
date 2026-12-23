@@ -359,3 +359,41 @@ async fn the_stream_is_refused_while_every_seat_is_taken(app: Application) {
     viewers.pop();
     assert!(current.join().is_some());
 }
+
+#[laravel::test(app = app_with_token)]
+async fn the_owner_can_always_count_viewers(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let mut viewers = vec![current.join().unwrap(), current.join().unwrap()];
+
+    for count in [2, 1] {
+        app.get("/api/viewers")
+            .token("test-token")
+            .await
+            .assert_ok()
+            .assert_json(json!({ "viewers": count }));
+        viewers.pop();
+    }
+
+    app.get("/api/viewers").await.assert_unauthorized();
+}
+
+#[laravel::test(app = app_with_token)]
+async fn viewers_are_public_only_while_the_owner_shares_them(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let _viewer = current.join().unwrap();
+
+    for (update, shown) in [
+        (json!({ "state": "online" }), None),
+        (json!({ "state": "online", "shows_viewers": true }), Some(1)),
+        (json!({ "state": "offline", "shows_viewers": true }), None),
+    ] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(update)
+            .await
+            .assert_no_content();
+
+        assert_eq!(current.public_viewers(), shown);
+        app.get("/").await.assert_inertia().missing("presence.shows_viewers");
+    }
+}

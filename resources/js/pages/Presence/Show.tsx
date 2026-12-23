@@ -14,6 +14,8 @@ import type { LimitWindow, MascotKind, Presence } from '@/types/presence';
 interface Snapshot {
     presence: Presence;
     now: string;
+    /** Only sent by the live stream, and only while the owner shares it. */
+    viewers?: number | null;
 }
 
 interface Props extends Snapshot {
@@ -51,9 +53,10 @@ export default function Show(props: Props) {
 
 function PresencePage({ preview = false, ...initial }: Props) {
     const text = useText();
-    const { presence, now, connection } = usePresence(initial, !preview);
+    const { presence, now, viewers, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
+    const shownConnection = preview ? 'live' : connection;
     const headline = note ?? text.headline(current);
 
     return (
@@ -143,7 +146,10 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         </Reveal>
                     </Card>
 
-                    <Footer connection={preview ? 'live' : connection} />
+                    <Footer
+                        connection={shownConnection}
+                        viewers={shownConnection === 'live' ? (viewers ?? null) : null}
+                    />
                 </main>
 
                 {preview && <PreviewNav mascot={profile.mascot} />}
@@ -272,7 +278,7 @@ function Corners() {
     ));
 }
 
-function Footer({ connection }: { connection: Connection }) {
+function Footer({ connection, viewers }: { connection: Connection; viewers: number | null }) {
     const text = useText();
 
     return (
@@ -283,6 +289,7 @@ function Footer({ connection }: { connection: Connection }) {
                     className={`size-1.5 ${connection === 'live' ? 'bg-primary motion-safe:animate-live' : 'bg-border'}`}
                 />
                 {text.connections[connection]}
+                {viewers !== null && <span className="tabular-nums">· {text.viewers(viewers)}</span>}
             </span>
             <span className="flex items-center gap-4">
                 {text.madeWith}

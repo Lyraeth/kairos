@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
+use serde::Deserialize;
 
 use crate::claude::{self, Activity};
 use crate::config::{self, Config};
@@ -176,6 +177,14 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             format!("online {online} (privat, tidak dikirim)")
         },
     );
+    row(
+        "Penonton",
+        &match viewers(config) {
+            Err(_) => "tidak diketahui, server tidak menjawab".into(),
+            Ok(count) if control.shows_viewers => format!("{count} lagi liat"),
+            Ok(count) => format!("{count} lagi liat (privat, tidak ditampilkan)"),
+        },
+    );
     row("Pesan", note.as_deref().unwrap_or("tidak ada"));
     row("Tampil", visible_state(running, control, config));
 
@@ -199,15 +208,36 @@ fn row(label: &str, value: &str) {
 }
 
 fn server_is_up(config: &Config) -> bool {
-    let client: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(3)))
-        .build()
-        .into();
-
-    client
+    client()
         .get(format!("{}/up", config.server.trim_end_matches('/')))
         .call()
         .is_ok()
+}
+
+/// How many tabs follow the page live.
+fn viewers(config: &Config) -> Result<usize> {
+    #[derive(Deserialize)]
+    struct Answer {
+        viewers: usize,
+    }
+
+    let answer: Answer = client()
+        .get(format!("{}/api/viewers", config.server.trim_end_matches('/')))
+        .header("accept", "application/json")
+        .header("authorization", format!("Bearer {}", config.token))
+        .call()?
+        .body_mut()
+        .read_json()?;
+
+    Ok(answer.viewers)
+}
+
+fn client() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .max_redirects(0)
+        .build()
+        .into()
 }
 
 fn describe_limits(limits: &Limits) -> String {

@@ -12,9 +12,11 @@ pub async fn show(current: Inject<CurrentPresence>) -> laravel::Result<EventStre
     let events = EventStream::channel(async move |sender| {
         loop {
             sender
-                .send(Json(
-                    json!({ "presence": current.get(), "now": laravel::now().timestamp() }),
-                ))
+                .send(Json(json!({
+                    "presence": current.get(),
+                    "viewers": current.public_viewers(),
+                    "now": laravel::now().timestamp(),
+                })))
                 .await?;
             viewer.next_change().await;
         }

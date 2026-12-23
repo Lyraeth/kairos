@@ -11,6 +11,7 @@ type Rows = 'coding' | 'claude' | 'limits' | 'tokens' | 'music' | 'app';
 export interface Text {
     states: Record<Presence['state'], string>;
     connections: Record<Connection, string>;
+    viewers: (count: number) => string;
     rows: Record<Rows, string>;
     working: string;
     waiting: string;
@@ -46,6 +47,7 @@ const id: Text = {
         polling: 'Diperbarui tiap 10 detik',
         lost: 'Koneksi terputus, mencoba lagi',
     },
+    viewers: (count) => `${count} lagi liat`,
     rows: {
         coding: 'Ngoding',
         claude: 'Claude',
@@ -111,6 +113,7 @@ const en: Text = {
         polling: 'Updated every 10 seconds',
         lost: 'Connection lost, trying again',
     },
+    viewers: (count) => `${count} watching`,
     rows: {
         coding: 'Coding',
         claude: 'Claude',

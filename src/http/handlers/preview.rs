@@ -18,6 +18,7 @@ pub async fn show(Params(scenario): Params<Scenario>, Query(appearance): Query<A
         "Presence/Show",
         props! {
             presence => Presence::sample(scenario, appearance.mascot),
+            viewers => 3,
             now => laravel::now().timestamp(),
             preview => true,
         },
