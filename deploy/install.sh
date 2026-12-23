@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds the server and runs it as a systemd user service. Run it again to deploy a new version.
+# The first run asks for the page's public address, or takes it from KAIROS_URL.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -7,6 +8,25 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 app="$HOME/.local/share/kairos-server"
 units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 agent_config="${XDG_CONFIG_HOME:-$HOME/.config}/kairos/config.toml"
+
+# Ask everything before the long build.
+if [[ ! -e "$app/.env" ]]; then
+    token=$(sed -n 's/^token *= *"\(.*\)"$/\1/p' "$agent_config" 2>/dev/null || true)
+    [[ -n "$token" ]] || { echo "Token agent tidak ditemukan, jalankan \`kairos init\` dulu." >&2; exit 1; }
+
+    url="${KAIROS_URL:-}"
+    if [[ -z "$url" && -t 0 ]]; then
+        read -rp "Alamat publik halamanmu, misalnya https://status.example.com [http://localhost:8001]: " url
+    fi
+    url="${url:-http://localhost:8001}"
+    url="${url%/}"
+    [[ "$url" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || {
+        echo "Alamat tidak valid: $url. Tulis lengkap dengan https://, tanpa path." >&2
+        exit 1
+    }
+fi
+
+[[ -d node_modules ]] || npm ci
 
 cargo build --release --locked &
 cargo_build=$!
@@ -16,8 +36,6 @@ wait "$cargo_build"
 mkdir -p "$app/public" "$app/resources" "$app/storage/app" "$app/storage/logs" "$app/storage/framework" "$units"
 
 if [[ ! -e "$app/.env" ]]; then
-    token=$(sed -n 's/^token *= *"\(.*\)"$/\1/p' "$agent_config")
-    [[ -n "$token" ]] || { echo "Token agent tidak ditemukan, jalankan \`kairos init\` dulu." >&2; exit 1; }
     key=$(target/release/kairos key:generate --show | grep -o 'base64:[A-Za-z0-9+/=]*')
 
     # Sessions live in cookies, so the page doesn't need a database to start.
@@ -26,7 +44,7 @@ APP_NAME=Kairos
 APP_ENV=production
 APP_DEBUG=false
 APP_KEY=$key
-APP_URL=https://status.lyraeth.my.id
+APP_URL=$url
 SERVER_HOST=127.0.0.1
 SERVER_PORT=8001
 LOG_CHANNEL=stderr
@@ -38,6 +56,9 @@ KAIROS_TOKEN=$token
 ENV
     )
     mv "$app/.env.new" "$app/.env"
+
+    # `kairos init` points the agent at the development server.
+    sed -i 's|^server = "http://127.0.0.1:8000"$|server = "http://127.0.0.1:8001"|' "$agent_config"
 fi
 
 # Everything in public/ except `hot`, which would point the page at the Vite dev server.
