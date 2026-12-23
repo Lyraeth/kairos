@@ -43,7 +43,7 @@ fi
 # Everything in public/ except `hot`, which would point the page at the Vite dev server.
 rm -rf "$app/public.new" "$app/views.new"
 mkdir "$app/public.new"
-cp -r public/build public/favicon.ico public/robots.txt "$app/public.new/"
+cp -r public/build public/favicon.{ico,svg} public/robots.txt "$app/public.new/"
 cp -r resources/views "$app/views.new"
 install -m 755 target/release/kairos "$app/kairos-server.new"
 
