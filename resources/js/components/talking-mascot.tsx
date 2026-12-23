@@ -16,8 +16,15 @@ const hop: Keyframe[] = [0, -8, -12, -8, 0].map((offset) => ({ transform: `trans
 const standing: Keyframe = { transform: 'none' };
 const crouching: Keyframe = { transform: 'scaleY(0.7)' };
 
+interface Props {
+    presence: Presence;
+    pose: Pose;
+    /** `null` unless the owner shares it, and the mascot must then not hint at it. */
+    viewers: number | null;
+}
+
 /** The mascot, commenting on what its owner is doing and answering when clicked. */
-export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Pose }) {
+export function TalkingMascot({ presence, pose, viewers }: Props) {
     const text = useText();
     const { mascot } = presence.profile;
     const isAsleep = presence.state === 'offline';
@@ -33,7 +40,7 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
         return () => clearTimeout(next);
     }, [turn, isReply]);
 
-    const choices = isReply ? repliesFor(text, mascot, isAsleep) : linesFor(text, presence);
+    const choices = isReply ? repliesFor(text, mascot, isAsleep) : linesFor(text, presence, viewers);
     const line = choices[turn % choices.length] ?? '';
 
     const answer = () => {
@@ -121,8 +128,10 @@ function BubbleTail() {
 }
 
 /** Takes turns between everything going on, so no topic is repeated while another one waits. */
-function linesFor(text: Text, presence: Presence) {
+function linesFor(text: Text, presence: Presence, viewers: number | null) {
     const topics = topicsFor(presence);
+    if (presence.state !== 'offline' && viewers !== null && viewers > 1) topics.push('crowd');
+
     const { state, app } = presence;
     const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
 

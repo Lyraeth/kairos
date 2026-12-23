@@ -65,7 +65,7 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos start` / `kairos stop` | Run the agent in the background, or stop it and its autostart |
 | `kairos run` | Run the agent in this terminal instead |
 | `kairos name "lyraeth"` | Change the name on the page |
-| `kairos mascot fox` | Change the mascot: `cat`, `fox`, or `duck` |
+| `kairos mascot fox` | Change the mascot: `cat`, `fox`, `duck`, `owl`, `chicken`, `cow`, `goat`, `deer`, or `monkey` |
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
 | `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page; hidden at first |

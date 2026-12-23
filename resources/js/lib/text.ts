@@ -2,7 +2,16 @@ import type { MascotKind, Presence } from '@/types/presence';
 
 export type Language = 'id' | 'en';
 
-export type Topic = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | 'codingToMusic' | 'music' | 'idle';
+export type Topic =
+    | 'asleep'
+    | 'away'
+    | 'waiting'
+    | 'supervising'
+    | 'coding'
+    | 'codingToMusic'
+    | 'music'
+    | 'crowd'
+    | 'idle';
 
 export type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
@@ -97,10 +106,21 @@ const id: Text = {
         coding: ['satu bug lagi, janji', 'di laptop gua jalan kok', 'jangan diajak ngobrol, lagi fokus'],
         codingToMusic: ['ngoding pake backsound, mantap', 'bug-nya ikut goyang', 'ngetiknya ngikutin beat'],
         music: ['volumenya naikin dikit', 'lagu ini enak juga', 'gua goyang dikit, jangan liat'],
+        crowd: ['eh, rame nih', 'banyak yang ngintip, gua jadi malu', 'ssst, kita lagi ditonton'],
         idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
     },
     mascotAppLine: (app) => `${app} mulu dari tadi`,
-    mascotCries: { cat: 'mew!', fox: 'yip!', duck: 'kwek!' },
+    mascotCries: {
+        cat: 'mew!',
+        fox: 'yip!',
+        duck: 'kwek!',
+        owl: 'hu-huu!',
+        chicken: 'petok!',
+        cow: 'mooo!',
+        goat: 'mbeeek!',
+        deer: 'ngiik!',
+        monkey: 'uu-aa!',
+    },
     mascotReplies: (cry) => [`${cry} geli tau`, 'iya, iya, gua di sini', cry, 'sekali lagi gua gigit'],
     mascotSleepyReplies: ['hmm... 5 menit lagi', 'hmm? bukan gua yang push...', 'ssst... zzz'],
 };
@@ -163,10 +183,21 @@ const en: Text = {
         coding: ['one more bug, promise', 'it works on my laptop', 'shh, deep focus'],
         codingToMusic: ['coding with a soundtrack, nice', 'even the bugs are dancing', 'typing to the beat'],
         music: ['turn it up a little', 'this one is pretty good', "I'm dancing, don't look"],
+        crowd: ['oh, we have company', "so many eyes, I'm shy", 'psst, we are being watched'],
         idle: ['just chilling', 'click me if you dare', 'what should we do now'],
     },
     mascotAppLine: (app) => `${app} again, huh`,
-    mascotCries: { cat: 'mew!', fox: 'yip!', duck: 'quack!' },
+    mascotCries: {
+        cat: 'mew!',
+        fox: 'yip!',
+        duck: 'quack!',
+        owl: 'hoo-hoo!',
+        chicken: 'cluck!',
+        cow: 'mooo!',
+        goat: 'meeeh!',
+        deer: 'eep!',
+        monkey: 'ooh-ooh!',
+    },
     mascotReplies: (cry) => [`${cry} that tickles`, "yes, yes, I'm here", cry, 'do that again and I bite'],
     mascotSleepyReplies: ['hmm... 5 more minutes', "hmm? I didn't push that...", 'shh... zzz'],
 };

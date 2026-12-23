@@ -20,6 +20,12 @@ pub enum Mascot {
     Cat,
     Fox,
     Duck,
+    Owl,
+    Chicken,
+    Cow,
+    Goat,
+    Deer,
+    Monkey,
 }
 
 impl Default for Profile {
@@ -74,6 +80,12 @@ impl Mascot {
             Self::Cat => "cat",
             Self::Fox => "fox",
             Self::Duck => "duck",
+            Self::Owl => "owl",
+            Self::Chicken => "chicken",
+            Self::Cow => "cow",
+            Self::Goat => "goat",
+            Self::Deer => "deer",
+            Self::Monkey => "monkey",
         }
     }
 }

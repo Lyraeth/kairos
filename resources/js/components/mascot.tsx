@@ -139,7 +139,261 @@ const duck: Shape = {
     ],
 };
 
-const shapes: Record<MascotKind, Shape> = { cat, fox, duck };
+const owl: Shape = {
+    head: [
+        [2, -1, 2, 1, ink],
+        [12, -1, 2, 1, ink],
+        [2, 0, 4, 1, ink],
+        [10, 0, 4, 1, ink],
+        [2, 1, 12, 6, ink],
+        [3, 7, 10, 1, ink],
+        [4, 3, 3, 3, gap],
+        [9, 3, 3, 3, gap],
+        [7, 5, 2, 2, accent],
+    ],
+    body: [
+        [3, 8, 10, 4, ink],
+        [2, 8, 1, 3, ink],
+        [13, 8, 1, 3, ink],
+        [5, 9, 2, 1, soft],
+        [9, 9, 2, 1, soft],
+        [7, 10, 2, 1, soft],
+        [5, 12, 2, 1, accent],
+        [9, 12, 2, 1, accent],
+    ],
+    openEyes: [
+        [5, 3, 1, 2, ink],
+        [10, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [6, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [4, 3, 3, 2, ink],
+        [9, 3, 3, 2, ink],
+    ],
+    headphones: [
+        [5, 0, 6, 1, accent],
+        [1, 3, 1, 3, accent],
+        [14, 3, 1, 3, accent],
+    ],
+};
+
+const chicken: Shape = {
+    head: [
+        [6, -2, 1, 1, accent],
+        [8, -2, 1, 1, accent],
+        [6, -1, 5, 1, accent],
+        [5, 0, 6, 1, soft],
+        [4, 1, 8, 1, soft],
+        [3, 2, 10, 5, soft],
+        [4, 7, 8, 1, soft],
+        [7, 4, 2, 2, ink],
+        [7, 6, 2, 2, accent],
+    ],
+    body: [
+        [1, 7, 1, 3, soft],
+        [2, 8, 1, 3, soft],
+        [4, 8, 8, 1, soft],
+        [3, 9, 10, 2, soft],
+        [4, 11, 8, 1, soft],
+        [5, 12, 2, 1, accent],
+        [9, 12, 2, 1, accent],
+    ],
+    openEyes: [
+        [4, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [5, 3, 1, 2, ink],
+        [12, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [4, 4, 2, 1, ink],
+        [10, 4, 2, 1, ink],
+    ],
+    headphones: [
+        [5, 0, 6, 1, ink],
+        [2, 3, 1, 3, ink],
+        [13, 3, 1, 3, ink],
+    ],
+};
+
+const cow: Shape = {
+    head: [
+        [3, -2, 1, 2, soft],
+        [12, -2, 1, 2, soft],
+        [3, 0, 10, 5, ink],
+        [1, 1, 2, 2, ink],
+        [13, 1, 2, 2, ink],
+        [7, 0, 2, 4, gap],
+        [3, 5, 10, 2, accent],
+        [4, 7, 8, 1, accent],
+        [5, 6, 1, 1, ink],
+        [10, 6, 1, 1, ink],
+    ],
+    body: [
+        [3, 8, 10, 4, ink],
+        [4, 9, 3, 2, gap],
+        [9, 10, 3, 2, gap],
+        [3, 12, 3, 1, soft],
+        [10, 12, 3, 1, soft],
+    ],
+    openEyes: [
+        [4, 2, 1, 2, gap],
+        [11, 2, 1, 2, gap],
+    ],
+    sideEyes: [
+        [5, 2, 1, 2, gap],
+        [12, 2, 1, 2, gap],
+    ],
+    closedEyes: [
+        [4, 3, 2, 1, gap],
+        [10, 3, 2, 1, gap],
+    ],
+    headphones: [
+        [4, -1, 8, 1, accent],
+        [1, 1, 2, 3, accent],
+        [13, 1, 2, 3, accent],
+    ],
+};
+
+const goat: Shape = {
+    head: [
+        [3, -2, 2, 1, ink],
+        [11, -2, 2, 1, ink],
+        [4, -1, 2, 1, ink],
+        [10, -1, 2, 1, ink],
+        [5, 0, 1, 1, ink],
+        [10, 0, 1, 1, ink],
+        [4, 1, 8, 5, soft],
+        [5, 6, 6, 1, soft],
+        [1, 2, 3, 1, soft],
+        [12, 2, 3, 1, soft],
+        [1, 3, 2, 1, soft],
+        [13, 3, 2, 1, soft],
+        [6, 5, 4, 2, gap],
+        [7, 5, 2, 1, ink],
+        [6, 7, 4, 1, ink],
+    ],
+    body: [
+        [4, 8, 8, 1, soft],
+        [3, 9, 10, 3, soft],
+        [7, 8, 2, 1, ink],
+        [3, 12, 2, 1, ink],
+        [11, 12, 2, 1, ink],
+    ],
+    openEyes: [
+        [5, 3, 1, 2, ink],
+        [10, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [6, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [5, 4, 2, 1, ink],
+        [9, 4, 2, 1, ink],
+    ],
+    headphones: [
+        [4, 1, 8, 1, accent],
+        [3, 3, 1, 3, accent],
+        [12, 3, 1, 3, accent],
+    ],
+};
+
+const deer: Shape = {
+    head: [
+        [2, -2, 1, 1, ink],
+        [4, -2, 1, 1, ink],
+        [11, -2, 1, 1, ink],
+        [13, -2, 1, 1, ink],
+        [2, -1, 3, 1, ink],
+        [11, -1, 3, 1, ink],
+        [4, 0, 1, 1, ink],
+        [11, 0, 1, 1, ink],
+        [4, 1, 8, 5, accent],
+        [5, 6, 6, 1, accent],
+        [6, 7, 4, 1, accent],
+        [1, 2, 3, 1, accent],
+        [12, 2, 3, 1, accent],
+        [2, 3, 2, 1, accent],
+        [12, 3, 2, 1, accent],
+        [6, 5, 4, 2, gap],
+        [7, 5, 2, 1, ink],
+    ],
+    body: [
+        [4, 8, 8, 1, accent],
+        [3, 9, 10, 3, accent],
+        [4, 9, 1, 1, gap],
+        [6, 10, 1, 1, gap],
+        [9, 9, 1, 1, gap],
+        [11, 10, 1, 1, gap],
+        [3, 12, 2, 1, ink],
+        [11, 12, 2, 1, ink],
+    ],
+    openEyes: [
+        [5, 3, 1, 2, ink],
+        [10, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [6, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [5, 4, 2, 1, ink],
+        [9, 4, 2, 1, ink],
+    ],
+    headphones: [
+        [5, 0, 6, 1, ink],
+        [3, 3, 1, 3, ink],
+        [12, 3, 1, 3, ink],
+    ],
+};
+
+const monkey: Shape = {
+    head: [
+        [4, 0, 8, 1, ink],
+        [3, 1, 10, 6, ink],
+        [4, 7, 8, 1, ink],
+        [1, 3, 2, 3, ink],
+        [13, 3, 2, 3, ink],
+        [4, 2, 3, 2, accent],
+        [9, 2, 3, 2, accent],
+        [4, 4, 8, 3, accent],
+        [6, 5, 4, 1, ink],
+    ],
+    body: [
+        [0, 7, 2, 1, ink],
+        [0, 8, 1, 3, ink],
+        [1, 11, 2, 1, ink],
+        [4, 8, 8, 1, ink],
+        [3, 9, 10, 3, ink],
+        [6, 9, 4, 2, accent],
+        [3, 12, 3, 1, accent],
+        [10, 12, 3, 1, accent],
+    ],
+    openEyes: [
+        [5, 3, 1, 2, ink],
+        [10, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [6, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [5, 4, 2, 1, ink],
+        [9, 4, 2, 1, ink],
+    ],
+    headphones: [
+        [5, -1, 6, 1, accent],
+        [1, 3, 2, 3, accent],
+        [13, 3, 2, 3, accent],
+    ],
+};
+
+const shapes: Record<MascotKind, Shape> = { cat, fox, duck, owl, chicken, cow, goat, deer, monkey };
 
 const laptop: Pixels[] = [
     [3, 8, 10, 1, gap],
@@ -227,7 +481,14 @@ function PixelGroup({ pixels, className }: { pixels: Pixels[]; className?: strin
     return (
         <g className={className}>
             {pixels.map(([x, y, width, height, fill]) => (
-                <rect key={`${x},${y},${fill}`} x={x} y={y} width={width} height={height} className={fill} />
+                <rect
+                    key={[x, y, width, height, fill].join()}
+                    x={x}
+                    y={y}
+                    width={width}
+                    height={height}
+                    className={fill}
+                />
             ))}
         </g>
     );

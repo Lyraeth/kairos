@@ -41,7 +41,7 @@ const silenceMilliseconds = 25_000;
 
 const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
 
-const mascots: MascotKind[] = ['cat', 'fox', 'duck'];
+const mascots: MascotKind[] = ['cat', 'fox', 'duck', 'owl', 'chicken', 'cow', 'goat', 'deer', 'monkey'];
 
 export default function Show(props: Props) {
     return (
@@ -57,6 +57,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
     const shownConnection = preview ? 'live' : connection;
+    const shownViewers = shownConnection === 'live' ? (viewers ?? null) : null;
     const headline = note ?? text.headline(current);
 
     return (
@@ -69,7 +70,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         <Corners />
 
                         <header className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 sm:gap-x-8 sm:p-8">
-                            <TalkingMascot presence={current} pose={poseFor(current)} />
+                            <TalkingMascot presence={current} pose={poseFor(current)} viewers={shownViewers} />
 
                             <div className="flex min-w-0 flex-col items-start gap-2">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -146,10 +147,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         </Reveal>
                     </Card>
 
-                    <Footer
-                        connection={shownConnection}
-                        viewers={shownConnection === 'live' ? (viewers ?? null) : null}
-                    />
+                    <Footer connection={shownConnection} viewers={shownViewers} />
                 </main>
 
                 {preview && <PreviewNav mascot={profile.mascot} />}

@@ -31,6 +31,39 @@ const voices: Record<MascotKind, Voice> = {
             { pitches: [280, 310, 180], seconds: 0.16 },
         ],
     },
+    owl: {
+        wave: 'sine',
+        tone: 420,
+        notes: [
+            { pitches: [380, 420, 390], seconds: 0.14 },
+            { pitches: [400, 430, 340], seconds: 0.34 },
+        ],
+    },
+    chicken: {
+        wave: 'sawtooth',
+        tone: 1500,
+        notes: [
+            { pitches: [480, 560, 430], seconds: 0.07 },
+            { pitches: [480, 560, 430], seconds: 0.07 },
+            { pitches: [520, 900, 640], seconds: 0.2 },
+        ],
+    },
+    cow: { wave: 'sawtooth', tone: 480, notes: [{ pitches: [130, 175, 170, 120], seconds: 0.7 }] },
+    goat: {
+        wave: 'sawtooth',
+        tone: 1200,
+        notes: [{ pitches: [400, 460, 390, 460, 390, 450, 380, 430, 350], seconds: 0.5 }],
+    },
+    deer: { wave: 'triangle', tone: 1000, notes: [{ pitches: [700, 960, 820, 600], seconds: 0.24 }] },
+    monkey: {
+        wave: 'triangle',
+        tone: 1000,
+        notes: [
+            { pitches: [420, 620], seconds: 0.09 },
+            { pitches: [420, 620], seconds: 0.09 },
+            { pitches: [700, 1200, 900], seconds: 0.16 },
+        ],
+    },
 };
 
 const volume = 0.12;

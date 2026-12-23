@@ -397,3 +397,21 @@ async fn viewers_are_public_only_while_the_owner_shares_them(app: Application) {
         app.get("/").await.assert_inertia().missing("presence.shows_viewers");
     }
 }
+
+#[laravel::test(app = app_with_token)]
+async fn every_mascot_can_be_chosen(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+
+    for mascot in ["cat", "fox", "duck", "owl", "chicken", "cow", "goat", "deer", "monkey"] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(json!({ "state": "online", "profile": { "name": "Budi", "mascot": mascot } }))
+            .await
+            .assert_no_content();
+
+        app.get("/")
+            .await
+            .assert_inertia()
+            .equals("presence.profile.mascot", mascot);
+    }
+}

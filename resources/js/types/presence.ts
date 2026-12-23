@@ -1,4 +1,4 @@
-export type MascotKind = 'cat' | 'fox' | 'duck';
+export type MascotKind = 'cat' | 'fox' | 'duck' | 'owl' | 'chicken' | 'cow' | 'goat' | 'deer' | 'monkey';
 
 export interface LimitWindow {
     used_percentage: number;

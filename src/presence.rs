@@ -176,6 +176,12 @@ pub enum Mascot {
     Cat,
     Fox,
     Duck,
+    Owl,
+    Chicken,
+    Cow,
+    Goat,
+    Deer,
+    Monkey,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
