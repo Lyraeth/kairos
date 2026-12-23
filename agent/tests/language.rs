@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn home(name: &str) -> PathBuf {
     let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -40,4 +40,22 @@ fn commands_are_in_english_until_another_language_is_chosen() {
 
     kairos(&home, &["language", "en"]);
     assert!(kairos(&home, &["name", " "]).contains("the name is empty"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_reader_that_stops_early_is_not_an_error() {
+    let mut kairos = Command::new("sh")
+        .args(["-c", "sleep 0.1; exec \"$0\" mascot", env!("CARGO_BIN_EXE_kairos")])
+        .env("XDG_CONFIG_HOME", home("closed-output"))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(kairos.stdout.take());
+
+    let output = kairos.wait_with_output().unwrap();
+
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty(), "{}", String::from_utf8_lossy(&output.stderr));
 }

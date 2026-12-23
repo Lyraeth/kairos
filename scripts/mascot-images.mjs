@@ -1,5 +1,6 @@
-// Draws the image chat apps show for a shared link, one per mascot, into public/previews/.
-// Run `node scripts/link-previews.mjs` after adding or changing a mascot.
+// Draws every mascot for use outside the page: an image for shared links into public/previews/,
+// and the pixels of each pose for the badge into resources/mascots.json.
+// Run `node scripts/mascot-images.mjs` after adding or changing a mascot.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -11,6 +12,7 @@ import { createServer } from 'vite';
 const width = 1200;
 const height = 630;
 const pixel = 28;
+const poses = ['idle', 'typing', 'music', 'away', 'sleeping'];
 
 // The page's light colours, from resources/css/app.css.
 const background = '#fafafa';
@@ -36,12 +38,27 @@ try {
 
     await mkdir('public/previews', { recursive: true });
 
+    const render = (kind, pose) => renderToStaticMarkup(createElement(Mascot, { kind, pose }));
+    const badges = {};
+
     for (const kind of mascots) {
-        const markup = renderToStaticMarkup(createElement(Mascot, { kind, pose: 'idle' }));
-        await writeFile(`public/previews/${kind}.png`, draw(markup));
+        await writeFile(`public/previews/${kind}.png`, draw(render(kind, 'idle')));
+        badges[kind] = Object.fromEntries(poses.map((pose) => [pose, pixelsOf(render(kind, pose))]));
     }
+
+    await writeFile('resources/mascots.json', `${JSON.stringify(badges, null, 4)}\n`);
 } finally {
     await vite.close();
+}
+
+/** The drawing without its <svg>, using the short class names of resources/views/badge.html. */
+function pixelsOf(markup) {
+    return markup
+        .replace(/^<svg[^>]*>|<\/svg>$/g, '')
+        .replaceAll(/<\/rect>/g, '')
+        .replaceAll(/(<rect[^>]*?)\/?>/g, '$1/>')
+        .replaceAll(/class="[^"]*animate-(frame-[ab])[^"]*"/g, 'class="$1"')
+        .replaceAll(/class="fill-([a-z-]+)"/g, 'class="$1"');
 }
 
 function draw(markup) {

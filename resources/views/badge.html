@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{{ width }}" height="48" viewBox="0 0 {{ width }} 48" role="img">
+    <title>{{ name }}: {{ status }}</title>
+    <style>
+        svg { color-scheme: light dark; --background: #fff; --foreground: #171717; --muted: #666; --border: #dedede; --primary: #b8502f; }
+        @media (prefers-color-scheme: dark) { svg { --background: #161616; --foreground: #ededed; --muted: #999; --border: #2e2e2e; --primary: #e58a6b; } }
+        text { font: 13px ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace; }
+        .name { font-weight: 700; }
+        .foreground { fill: var(--foreground); }
+        .muted-foreground { fill: var(--muted); }
+        .card { fill: var(--background); }
+        .primary { fill: var(--primary); }
+        .frame-a, .frame-b { animation: a 1s step-end infinite; }
+        .frame-b { animation-name: b; }
+        @keyframes a { 50% { opacity: 0; } }
+        @keyframes b { 0% { opacity: 0; } 50% { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .frame-a { animation: none; } .frame-b { display: none; } }
+    </style>
+    <rect x="0.5" y="0.5" width="{{ width - 1 }}" height="47" class="card" stroke="var(--border)"/>
+    <svg x="10" y="8" width="36" height="32" viewBox="0 -2 18 16" shape-rendering="crispEdges">{{ mascot }}</svg>
+    <text x="58" y="21" class="foreground name">{{ name }}</text>
+    <text x="58" y="37" class="muted-foreground">{{ status }}</text>
+</svg>

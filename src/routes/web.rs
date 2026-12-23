@@ -1,10 +1,17 @@
+use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
+use laravel::session::StartSession;
 
-use crate::http::handlers::{presence, presence_stream, preview};
+use crate::http::handlers::{badge, presence, presence_stream, preview};
 
 pub fn routes(route: &mut Router) {
     route.get("/", presence::show);
     route.get("/presence/stream", presence_stream::show);
+    // An image needs no session, and its cookies would only end up at image proxies...
+    route
+        .get("/badge.svg", badge::show)
+        .without_middleware::<StartSession>()
+        .without_middleware::<PreventRequestForgery>();
     route.get("/preview/{scenario}", preview::show);
 
     route.fallback(async || laravel::abort(404));

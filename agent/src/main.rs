@@ -19,7 +19,7 @@ mod web;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use std::{env, fs, io, thread};
+use std::{env, fs, io, panic, process, thread};
 
 use anyhow::{Context, Result, ensure};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
@@ -190,6 +190,8 @@ enum LimitsAction {
 }
 
 fn main() -> Result<()> {
+    exit_quietly_when_output_closes();
+
     // An unreadable file is reported by the command that needs it...
     Control::load().unwrap_or_default().language.use_everywhere();
     let matches = language::translate_help(Cli::command()).get_matches();
@@ -288,6 +290,22 @@ fn main() -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// Programs like `head` stop reading early, which `println!` would report as a crash.
+fn exit_quietly_when_output_closes() {
+    let report = panic::take_hook();
+
+    panic::set_hook(Box::new(move |panic| {
+        let is_closed_output = panic
+            .payload_as_str()
+            .is_some_and(|message| message.starts_with("failed printing to") && message.contains("Broken pipe"));
+        if is_closed_output {
+            process::exit(0);
+        }
+
+        report(panic);
+    }));
 }
 
 fn init() -> Result<()> {

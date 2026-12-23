@@ -203,9 +203,14 @@ pub enum Mascot {
 }
 
 impl Mascot {
-    /// Drawn by `scripts/link-previews.mjs`.
+    /// Drawn by `scripts/mascot-images.mjs`.
     pub fn preview_image(self) -> String {
-        format!("/previews/{}.png", format!("{self:?}").to_lowercase())
+        format!("/previews/{}.png", self.id())
+    }
+
+    /// The name used in reports and files.
+    pub fn id(self) -> String {
+        format!("{self:?}").to_lowercase()
     }
 }
 

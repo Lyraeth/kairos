@@ -85,6 +85,16 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos preview` | Print exactly what is being sent |
 
+## Badge
+
+Show your status in a GitHub README with the badge your server draws at `/badge.svg`:
+
+```markdown
+[![What I am up to](https://status.example.com/badge.svg)](https://status.example.com)
+```
+
+It says things like "coding" or "listening to music", but never names a project, song, or app, or shows your status message, because GitHub keeps a copy of images. For the same reason it can run a few minutes behind. Add `?lang=id` for Indonesian. While your computer is off, the image can't load.
+
 ## Claude Code
 
 To show Claude Code activity, run:

@@ -416,6 +416,7 @@ async fn every_mascot_can_be_chosen(app: Application) {
 
         let image = format!("{}/public/previews/{mascot}.png", env!("CARGO_MANIFEST_DIR"));
         assert!(std::path::Path::new(&image).exists(), "{image} is missing");
+        app.get("/badge.svg").await.assert_ok().assert_see_html("<rect x=\"");
     }
 }
 
@@ -442,4 +443,62 @@ async fn shared_links_show_the_profile_but_not_the_activity(app: Application) {
         .meta("og:description", "Lagi ngapain sekarang? · What am I up to right now?")
         .meta("og:image", "https://status.example.com/previews/fox.png")
         .meta("twitter:card", "summary_large_image");
+}
+
+#[laravel::test(app = app_with_token)]
+async fn the_badge_follows_the_status_without_details(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+    let since = "2026-12-23T10:00:00Z";
+    let claude = json!({ "activity": "working", "project": "secret-project", "since": since });
+    let coding = json!({ "project": "secret-project", "is_private": false, "since": since });
+    let music = json!({ "title": "secret-song" });
+
+    app.get("/badge.svg")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/svg+xml")
+        .assert_header("cache-control", "no-store")
+        .assert_header_missing("set-cookie")
+        .assert_see("offline");
+
+    for (details, english, indonesian) in [
+        (
+            json!({ "claude": claude, "coding": coding }),
+            "working with Claude",
+            "kerja bareng Claude",
+        ),
+        (
+            json!({ "coding": coding, "note": "secret-note" }),
+            "coding",
+            "lagi ngoding",
+        ),
+        (json!({ "music": music }), "listening to music", "lagi dengerin musik"),
+        (
+            json!({ "app": { "name": "secret-app", "since": since } }),
+            "online",
+            "online",
+        ),
+        (
+            json!({ "state": "away", "claude": claude }),
+            "away for a bit",
+            "pergi sebentar",
+        ),
+    ] {
+        let mut update = json!({ "state": "online", "profile": { "name": "<Budi>", "mascot": "fox" } });
+        for (key, value) in details.as_object().unwrap() {
+            update[key] = value.clone();
+        }
+        app.put("/api/presence")
+            .token("test-token")
+            .json(update)
+            .await
+            .assert_no_content();
+
+        app.get("/badge.svg")
+            .await
+            .assert_see(english)
+            .assert_see("<Budi>")
+            .assert_dont_see("secret");
+        app.get("/badge.svg?lang=id").await.assert_see(indonesian);
+    }
 }
