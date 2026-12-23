@@ -1,0 +1,12 @@
+[Unit]
+Description=Kairos presence page
+
+[Service]
+WorkingDirectory=%h/.local/share/kairos-server
+ExecStart=%h/.local/share/kairos-server/kairos-server
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
