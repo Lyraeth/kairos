@@ -19,6 +19,7 @@ export interface Presence {
     } | null;
     claude: { activity: 'working' | 'waiting'; project: string | null; since: string } | null;
     limits: { five_hour: LimitWindow | null; seven_day: LimitWindow | null } | null;
+    tokens_today: { written: number; processed: number } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;
 }

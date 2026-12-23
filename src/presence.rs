@@ -134,6 +134,8 @@ pub struct Presence {
     pub claude: Option<Claude>,
     /// Only sent when the owner switched it on.
     pub limits: Option<Limits>,
+    /// Only sent when the owner switched it on.
+    pub tokens_today: Option<Tokens>,
     pub music: Option<Music>,
     pub app: Option<ActiveApp>,
 }
@@ -200,6 +202,14 @@ pub struct Claude {
 pub enum ClaudeActivity {
     Working,
     Waiting,
+}
+
+/// Tokens Claude used today. `processed` counts everything read and written.
+#[laravel::input]
+#[derive(Clone, Serialize)]
+pub struct Tokens {
+    pub written: u64,
+    pub processed: u64,
 }
 
 /// How much of the Claude subscription is used.
@@ -277,6 +287,10 @@ impl Presence {
                 coding: Some(coding(Some("kairos"), 80)),
                 claude: Some(claude(ClaudeActivity::Working, Some("kairos"), 4)),
                 limits: Some(limits()),
+                tokens_today: Some(Tokens {
+                    written: 342_437,
+                    processed: 37_358_223,
+                }),
                 online_minutes_today: Some(320),
                 music: Some(music()),
                 app: Some(app("Terminal", 26)),
@@ -323,6 +337,7 @@ impl Presence {
             coding: None,
             claude: None,
             limits: None,
+            tokens_today: None,
             music: None,
             app: None,
         }

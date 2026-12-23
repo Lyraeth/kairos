@@ -30,6 +30,7 @@ enum Change {
     Music { on: bool },
     Limits { on: bool },
     Today { on: bool },
+    Tokens { on: bool },
     AllApps { on: bool },
     AddProject { folder: String, name: Option<String> },
     RemoveProject { folder: PathBuf },
@@ -47,6 +48,7 @@ struct Settings {
     music: bool,
     limits: bool,
     today: bool,
+    tokens: bool,
     all_apps: bool,
     online_minutes: u64,
     projects: Vec<Project>,
@@ -166,6 +168,7 @@ impl Change {
             Self::Music { on } => control.music_hidden = !on,
             Self::Limits { on } => control.shows_limits = on,
             Self::Today { on } => control.shows_today = on,
+            Self::Tokens { on } => control.shows_tokens = on,
             Self::AllApps { on } => control.shows_all_apps = on,
             Self::AddProject { folder, name } => {
                 let name = name.filter(|name| !name.trim().is_empty());
@@ -204,6 +207,7 @@ impl Settings {
             music: !control.music_hidden,
             limits: control.shows_limits,
             today: control.shows_today,
+            tokens: control.shows_tokens,
             all_apps: control.shows_all_apps,
             online_minutes: OnlineToday::load().minutes(),
             profile: control.profile.unwrap_or_default(),

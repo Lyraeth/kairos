@@ -12,6 +12,7 @@ use crate::limits::{self, Limits};
 use crate::profile::Profile;
 use crate::sensors::{self, Music};
 use crate::today::OnlineToday;
+use crate::tokens::{self, Tokens};
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const LANGUAGE_LIMIT: usize = 50;
@@ -26,6 +27,7 @@ pub struct Report {
     coding: Option<Coding>,
     claude: Option<Claude>,
     limits: Option<Limits>,
+    tokens_today: Option<Tokens>,
     music: Option<Music>,
     app: Option<ActiveApp>,
 }
@@ -70,6 +72,7 @@ impl Report {
             coding: None,
             claude: None,
             limits: None,
+            tokens_today: None,
             music: None,
             app: None,
         }
@@ -89,6 +92,7 @@ impl Report {
         let mut report = Self::assemble(control, &claude::sessions(), music, is_idle);
         report.add_limits(control, limits::current());
         report.add_today(control, OnlineToday::load());
+        report.add_tokens(control, tokens::today());
 
         if !is_idle {
             report.add_app(control);
@@ -110,6 +114,10 @@ impl Report {
 
     fn add_today(&mut self, control: &Control, today: OnlineToday) {
         self.online_minutes_today = control.shows_today.then(|| today.minutes());
+    }
+
+    fn add_tokens(&mut self, control: &Control, tokens: Tokens) {
+        self.tokens_today = control.shows_tokens.then_some(tokens);
     }
 
     fn add_app(&mut self, control: &Control) {
@@ -207,6 +215,7 @@ impl Report {
                 since: session.since,
             }),
             limits: None,
+            tokens_today: None,
             music,
             app: None,
         }
@@ -304,6 +313,23 @@ mod tests {
         control.shows_today = true;
         report.add_today(&control, OnlineToday::load());
         assert!(report.online_minutes_today.is_some());
+    }
+
+    #[test]
+    fn tokens_stay_private_until_switched_on() {
+        let tokens = Tokens {
+            written: 5,
+            processed: 100,
+        };
+        let mut control = Control::default();
+        let mut report = Report::assemble(&control, &[], None, false);
+
+        report.add_tokens(&control, tokens);
+        assert_eq!(report.tokens_today, None);
+
+        control.shows_tokens = true;
+        report.add_tokens(&control, tokens);
+        assert_eq!(report.tokens_today, Some(tokens));
     }
 
     fn editing(folder: &str) -> Report {

@@ -27,6 +27,7 @@ const offline: Omit<Presence, 'profile'> = {
     coding: null,
     claude: null,
     limits: null,
+    tokens_today: null,
     music: null,
     app: null,
 };
@@ -52,7 +53,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
     const text = useText();
     const { presence, now, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
-    const { profile, state, online_minutes_today, note, coding, claude, limits, music, app } = current;
+    const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
     const headline = note ?? text.headline(current);
 
     return (
@@ -121,6 +122,14 @@ function PresencePage({ preview = false, ...initial }: Props) {
                                         {five_hour && <Limit label={text.fiveHours} window={five_hour} now={now} />}
                                         {seven_day && <Limit label={text.weekly} window={seven_day} now={now} />}
                                     </span>
+                                </Row>
+                            )}
+                        </Reveal>
+                        <Reveal value={tokens_today?.processed ? tokens_today : null}>
+                            {({ written, processed }) => (
+                                <Row label={text.rows.tokens} id="tokens">
+                                    <span className="tabular-nums">{text.tokensWritten(written)}</span>
+                                    <Detail>{text.tokensProcessed(processed)}</Detail>
                                 </Row>
                             )}
                         </Reveal>

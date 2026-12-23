@@ -6,7 +6,7 @@ export type Topic = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | '
 
 export type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
-type Rows = 'coding' | 'claude' | 'limits' | 'music' | 'app';
+type Rows = 'coding' | 'claude' | 'limits' | 'tokens' | 'music' | 'app';
 
 export interface Text {
     states: Record<Presence['state'], string>;
@@ -23,6 +23,8 @@ export interface Text {
     /** Without a time left, the window resets any moment now. */
     resets: (left: string | null) => string;
     today: (duration: string, isOnline: boolean) => string;
+    tokensWritten: (count: number) => string;
+    tokensProcessed: (count: number) => string;
     headline: (presence: Presence) => string;
     madeWith: string;
     chooseLanguage: string;
@@ -43,7 +45,14 @@ const id: Text = {
         polling: 'Diperbarui tiap 10 detik',
         lost: 'Koneksi terputus, mencoba lagi',
     },
-    rows: { coding: 'Ngoding', claude: 'Claude', limits: 'Limit Claude', music: 'Musik', app: 'Aplikasi' },
+    rows: {
+        coding: 'Ngoding',
+        claude: 'Claude',
+        limits: 'Limit Claude',
+        tokens: 'Token Claude',
+        music: 'Musik',
+        app: 'Aplikasi',
+    },
     working: 'lagi kerja',
     waiting: 'nunggu jawaban',
     privateProject: 'project privat',
@@ -54,6 +63,8 @@ const id: Text = {
     days: (days, hours) => `${days}h ${hours}j`,
     resets: (left) => (left ? `reset ${left} lagi` : 'reset sebentar lagi'),
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} hari ini`,
+    tokensWritten: (count) => `${compact(count, 'id')} ditulis hari ini`,
+    tokensProcessed: (count) => `${compact(count, 'id')} diproses, termasuk konteks yang dibaca ulang`,
     headline: ({ state, coding, claude, music, app }) => {
         if (state === 'offline') return 'Lagi nggak di depan laptop.';
         if (state === 'away')
@@ -91,7 +102,14 @@ const en: Text = {
         polling: 'Updated every 10 seconds',
         lost: 'Connection lost, trying again',
     },
-    rows: { coding: 'Coding', claude: 'Claude', limits: 'Claude limits', music: 'Music', app: 'App' },
+    rows: {
+        coding: 'Coding',
+        claude: 'Claude',
+        limits: 'Claude limits',
+        tokens: 'Claude tokens',
+        music: 'Music',
+        app: 'App',
+    },
     working: 'working',
     waiting: 'waiting for an answer',
     privateProject: 'private project',
@@ -102,6 +120,8 @@ const en: Text = {
     days: (days, hours) => `${days}d ${hours}h`,
     resets: (left) => (left ? `resets in ${left}` : 'resets soon'),
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} today`,
+    tokensWritten: (count) => `${compact(count, 'en')} written today`,
+    tokensProcessed: (count) => `${compact(count, 'en')} processed, including context read again`,
     headline: ({ state, coding, claude, music, app }) => {
         if (state === 'offline') return 'Not at the laptop right now.';
         if (state === 'away')
@@ -132,3 +152,7 @@ const en: Text = {
 };
 
 export const texts: Record<Language, Text> = { id, en };
+
+function compact(count: number, language: Language) {
+    return new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+}

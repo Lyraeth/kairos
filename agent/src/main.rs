@@ -9,6 +9,7 @@ mod sensors;
 mod service;
 mod status;
 mod today;
+mod tokens;
 mod web;
 
 use std::path::PathBuf;
@@ -25,8 +26,10 @@ use crate::profile::{Mascot, Profile};
 use crate::report::Report;
 use crate::status::{Delivery, RunningAgent};
 use crate::today::OnlineToday;
+use crate::tokens::TokenCounter;
 
 const CHECK_EVERY: Duration = Duration::from_secs(3);
+const COUNT_TOKENS_EVERY: Duration = Duration::from_secs(30);
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(30);
 
 #[derive(Parser)]
@@ -60,6 +63,8 @@ enum Command {
     Limits { action: LimitsAction },
     /// Tampilkan atau sembunyikan total online hari ini
     Today { visibility: Visibility },
+    /// Tampilkan atau sembunyikan token Claude hari ini
+    Tokens { visibility: Visibility },
     /// Lihat kondisi agent dan pengaturan, atau pasang pesan status
     Status {
         message: Option<String>,
@@ -186,6 +191,7 @@ fn main() -> Result<()> {
             }
         },
         Command::Today { visibility } => change(|control| control.shows_today = visibility == Visibility::On),
+        Command::Tokens { visibility } => change(|control| control.shows_tokens = visibility == Visibility::On),
         Command::Status {
             message: None,
             clear: false,
@@ -327,8 +333,15 @@ fn run(config: &Config) -> Result<()> {
     let mut failing = false;
     let mut today = OnlineToday::load();
     let mut checked_at = Instant::now();
+    let mut tokens = TokenCounter::new()?;
+    let mut counted_at: Option<Instant> = None;
 
     loop {
+        if counted_at.is_none_or(|at| at.elapsed() >= COUNT_TOKENS_EVERY) {
+            tokens.refresh()?;
+            counted_at = Some(Instant::now());
+        }
+
         // An unreadable control file may be hiding a pause, so share nothing...
         let mut report =
             Control::load().map_or_else(|_| Report::offline(), |control| Report::collect(&control, config));

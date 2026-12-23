@@ -198,6 +198,27 @@ async fn the_page_shows_time_online_only_when_it_is_sent(app: Application) {
 }
 
 #[laravel::test(app = app_with_token)]
+async fn the_page_shows_claude_tokens_only_when_they_are_sent(app: Application) {
+    let tokens = json!({ "written": 342_437, "processed": 37_358_223 });
+
+    for (update, shown) in [
+        (json!({ "state": "online" }), json!(null)),
+        (json!({ "state": "online", "tokens_today": tokens }), tokens),
+    ] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(update)
+            .await
+            .assert_no_content();
+
+        app.get("/")
+            .await
+            .assert_inertia()
+            .equals("presence.tokens_today", shown);
+    }
+}
+
+#[laravel::test(app = app_with_token)]
 async fn presence_expires_ninety_seconds_after_the_last_update(app: Application) {
     app.freeze_time();
     app.put("/api/presence")

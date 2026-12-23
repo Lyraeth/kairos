@@ -11,6 +11,7 @@ use crate::limits::{self, Limits, Window};
 use crate::report::Report;
 use crate::sensors;
 use crate::today::OnlineToday;
+use crate::tokens;
 
 /// How long the server keeps showing a report without hearing from the agent again.
 const EXPIRES_AFTER: Duration = Duration::from_secs(90);
@@ -152,6 +153,20 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             Some(limits) => format!("{} (privat, tidak dikirim)", describe_limits(&limits)),
         },
     );
+    let tokens = tokens::today();
+    let used = format!(
+        "{} ditulis, {} diproses hari ini",
+        compact(tokens.written),
+        compact(tokens.processed)
+    );
+    row(
+        "Token",
+        &if control.shows_tokens {
+            used
+        } else {
+            format!("{used} (privat, tidak dikirim)")
+        },
+    );
     let online = describe(Duration::from_secs(OnlineToday::load().minutes() * 60));
     row(
         "Hari ini",
@@ -209,6 +224,14 @@ fn describe_limits(limits: &Limits) -> String {
         .join(" · ")
 }
 
+fn compact(count: u64) -> String {
+    match count {
+        0..1_000 => count.to_string(),
+        1_000..1_000_000 => format!("{} rb", count / 1_000),
+        _ => format!("{},{} jt", count / 1_000_000, count / 100_000 % 10),
+    }
+}
+
 fn describe(duration: Duration) -> String {
     let seconds = duration.as_secs();
 
@@ -231,6 +254,13 @@ fn lock_file() -> Result<File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_counts_are_shortened() {
+        assert_eq!(compact(999), "999");
+        assert_eq!(compact(342_437), "342 rb");
+        assert_eq!(compact(37_358_223), "37,3 jt");
+    }
 
     #[test]
     fn durations_read_naturally() {

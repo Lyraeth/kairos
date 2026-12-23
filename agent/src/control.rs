@@ -43,6 +43,8 @@ pub struct Control {
     pub shows_limits: bool,
     /// Shows how long the owner has been online today.
     pub shows_today: bool,
+    /// Shows how many tokens Claude Code used today.
+    pub shows_tokens: bool,
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,
