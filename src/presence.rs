@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
+use laravel::head::{Head, OgImage, OgType, TwitterCard};
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::storage::NotFound;
@@ -84,7 +85,7 @@ impl CurrentPresence {
         Ok(())
     }
 
-    fn profile(&self) -> Profile {
+    pub fn profile(&self) -> Profile {
         self.profile.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
@@ -170,6 +171,23 @@ impl Default for Profile {
     }
 }
 
+/// What chat apps show for a shared link. They cache it, so it never includes the current activity.
+impl From<&Profile> for Head {
+    fn from(profile: &Profile) -> Self {
+        // Behind a tunnel requests arrive over plain HTTP, so links come from the configured address...
+        let address = laravel::config().app.url.trim_end_matches('/').to_owned();
+
+        Head::new()
+            .exact_title(&profile.name)
+            .description("Lagi ngapain sekarang? · What am I up to right now?")
+            .canonical_url(format!("{address}/"))
+            .og_type(OgType::Website)
+            .og_site_name("Kairos")
+            .og_image(OgImage::new(format!("{address}{}", profile.mascot.preview_image())).size(1200, 630))
+            .twitter_card(TwitterCard::SummaryLargeImage)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum Mascot {
@@ -182,6 +200,13 @@ pub enum Mascot {
     Goat,
     Deer,
     Monkey,
+}
+
+impl Mascot {
+    /// Drawn by `scripts/link-previews.mjs`.
+    pub fn preview_image(self) -> String {
+        format!("/previews/{}.png", format!("{self:?}").to_lowercase())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]

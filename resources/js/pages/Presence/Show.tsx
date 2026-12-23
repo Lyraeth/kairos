@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { LanguageProvider, LanguageSwitch, useText } from '@/components/language';
 import { LanguageIcon, languageName } from '@/components/language-icon';
-import type { Pose } from '@/components/mascot';
+import { mascots, type Pose } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
@@ -40,8 +40,6 @@ const refreshMilliseconds = 10_000;
 const silenceMilliseconds = 25_000;
 
 const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
-
-const mascots: MascotKind[] = ['cat', 'fox', 'duck', 'owl', 'chicken', 'cow', 'goat', 'deer', 'monkey'];
 
 export default function Show(props: Props) {
     return (

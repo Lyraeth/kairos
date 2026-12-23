@@ -1,3 +1,4 @@
+use laravel::head;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -5,6 +6,8 @@ use laravel::prelude::*;
 use crate::presence::{CurrentPresence, Presence};
 
 pub async fn show(current: Inject<CurrentPresence>) -> Page {
+    head::merge(&current.profile());
+
     inertia::render(
         "Presence/Show",
         props! { presence => current.get(), now => laravel::now().timestamp() },

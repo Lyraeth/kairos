@@ -395,6 +395,8 @@ const monkey: Shape = {
 
 const shapes: Record<MascotKind, Shape> = { cat, fox, duck, owl, chicken, cow, goat, deer, monkey };
 
+export const mascots = Object.keys(shapes) as MascotKind[];
+
 const laptop: Pixels[] = [
     [3, 8, 10, 1, gap],
     [3, 9, 10, 4, soft],

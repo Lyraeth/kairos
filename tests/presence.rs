@@ -413,5 +413,33 @@ async fn every_mascot_can_be_chosen(app: Application) {
             .await
             .assert_inertia()
             .equals("presence.profile.mascot", mascot);
+
+        let image = format!("{}/public/previews/{mascot}.png", env!("CARGO_MANIFEST_DIR"));
+        assert!(std::path::Path::new(&image).exists(), "{image} is missing");
     }
+}
+
+#[laravel::test(app = production_app)]
+async fn shared_links_show_the_profile_but_not_the_activity(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+
+    app.put("http://127.0.0.1:8001/api/presence")
+        .token("test-token")
+        .json(json!({
+            "state": "online",
+            "note": "lagi ngopi",
+            "profile": { "name": "Budi", "mascot": "fox" },
+        }))
+        .await
+        .assert_no_content();
+
+    app.get("http://status.example.com/")
+        .await
+        .assert_head()
+        .title("Budi")
+        .link("canonical", "https://status.example.com/")
+        .meta("og:title", "Budi")
+        .meta("og:description", "Lagi ngapain sekarang? · What am I up to right now?")
+        .meta("og:image", "https://status.example.com/previews/fox.png")
+        .meta("twitter:card", "summary_large_image");
 }
