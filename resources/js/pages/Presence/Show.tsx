@@ -2,7 +2,8 @@ import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { LanguageIcon, languageName } from '@/components/language-icon';
-import { Mascot, type Pose } from '@/components/mascot';
+import type { Pose } from '@/components/mascot';
+import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import type { MascotKind, Presence } from '@/types/presence';
@@ -60,8 +61,8 @@ export default function Show({ preview = false, ...initial }: Props) {
                     <Card className="relative gap-0 rounded-none border-x-0 py-0 shadow-none">
                         <Corners />
 
-                        <header className="flex items-center gap-5 p-5 sm:gap-8 sm:p-8">
-                            <Mascot kind={profile.mascot} pose={poseFor(current)} className="w-24 shrink-0 sm:w-36" />
+                        <header className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 sm:gap-x-8 sm:p-8">
+                            <TalkingMascot presence={current} pose={poseFor(current)} />
 
                             <div className="flex min-w-0 flex-col items-start gap-2">
                                 <Badge
