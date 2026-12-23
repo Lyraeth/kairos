@@ -1,0 +1,163 @@
+:root {
+    color-scheme: light dark;
+
+    --background: light-dark(#fafafa, #111111);
+    --foreground: light-dark(#171717, #ededed);
+    --card: light-dark(#ffffff, #161616);
+    --muted: light-dark(#666666, #999999);
+    --border: light-dark(#dedede, #2e2e2e);
+    --control: light-dark(#8a8a8a, #707070);
+    --primary: light-dark(#b8502f, #e58a6b);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    padding: 0 1rem;
+    background: var(--background);
+    color: var(--foreground);
+    font:
+        0.875rem/1.45 'JetBrains Mono',
+        ui-monospace,
+        monospace;
+}
+
+main {
+    max-width: 42rem;
+    min-height: 100dvh;
+    margin: 0 auto;
+    background: var(--card);
+    border: solid var(--border);
+    border-width: 0 1px;
+}
+
+header,
+section {
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+header {
+    position: sticky;
+    top: 0;
+    background: var(--card);
+}
+
+h1,
+h2,
+p,
+ul {
+    margin: 0;
+}
+
+h1 {
+    font-size: 1.25rem;
+}
+
+h2 {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+}
+
+ul {
+    padding: 0;
+    list-style: none;
+}
+
+li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    overflow-wrap: anywhere;
+}
+
+small,
+.hint,
+#message {
+    color: var(--muted);
+}
+
+small {
+    display: block;
+    font-size: 0.75rem;
+}
+
+#message.problem {
+    color: var(--primary);
+}
+
+form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.hint + form,
+ul + form {
+    margin-top: 0.75rem;
+}
+
+form label {
+    display: grid;
+    flex: 1 1 10rem;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+form .wide {
+    flex-basis: 100%;
+}
+
+input:not([type='checkbox']),
+select,
+button {
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--control);
+    border-radius: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+button {
+    flex: none;
+    cursor: pointer;
+}
+
+button:hover {
+    border-color: var(--foreground);
+}
+
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.switch {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    cursor: pointer;
+}
+
+.switch input {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0.0625rem 0 0;
+    accent-color: var(--primary);
+}

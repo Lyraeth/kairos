@@ -9,6 +9,7 @@ mod sensors;
 mod service;
 mod status;
 mod today;
+mod web;
 
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -85,6 +86,8 @@ enum Command {
     /// Terima project dan bahasa dari extension editor
     #[command(hide = true)]
     Editor,
+    /// Buka halaman pengaturan, hanya untuk laptop ini
+    Web,
     /// Tampilkan persis data yang dikirim saat ini
     Preview,
 }
@@ -200,6 +203,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         Command::Editor => editor::record(),
+        Command::Web => web::serve(),
         Command::Preview => {
             let control = Control::load()?;
             let report = Report::collect(&control, &Config::load()?);
@@ -370,18 +374,31 @@ fn is_due(report: &Report, sent: Option<&(Report, Instant)>) -> bool {
 
 /// Saves the change, then sends it right away instead of waiting for the running agent.
 fn change(apply: impl FnOnce(&mut Control)) -> Result<()> {
-    let config = Config::load()?;
-    let mut control = Control::load()?;
-    apply(&mut control);
-    control.save()?;
+    let control = save(|control| {
+        apply(control);
+        Ok(())
+    })?;
 
-    Report::collect(&control, &config)
-        .send(&config)
-        .context("perubahan tersimpan, tapi server belum bisa dihubungi")?;
+    send(&control).context("perubahan tersimpan, tapi server belum bisa dihubungi")?;
     println!("Tersimpan dan terkirim.");
     remind_if_paused(&control);
 
     Ok(())
+}
+
+fn save(apply: impl FnOnce(&mut Control) -> Result<()>) -> Result<Control> {
+    Config::load()?;
+    let mut control = Control::load()?;
+    apply(&mut control)?;
+    control.save()?;
+
+    Ok(control)
+}
+
+fn send(control: &Control) -> Result<()> {
+    let config = Config::load()?;
+
+    Report::collect(control, &config).send(&config)
 }
 
 fn remind_if_paused(control: &Control) {

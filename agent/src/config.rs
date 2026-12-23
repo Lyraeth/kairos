@@ -81,7 +81,7 @@ fn path() -> Result<PathBuf> {
     Ok(directory()?.join("config.toml"))
 }
 
-fn random_token() -> Result<String> {
+pub fn random_token() -> Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).context("tidak bisa membuat token acak")?;
 

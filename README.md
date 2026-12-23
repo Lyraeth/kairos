@@ -76,6 +76,7 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
+| `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos preview` | Print exactly what is being sent |
 
 To show Claude Code activity, run `kairos hook` from the `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd` hooks in `~/.claude/settings.json`. It keeps only the session's folder, state, and times on this computer, never prompts or file names.
