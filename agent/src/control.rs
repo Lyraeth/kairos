@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::fs;
-use std::io::{ErrorKind, Write};
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, ensure};
@@ -9,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::config;
 
 const NOTE_LIMIT: usize = 140;
+const PROJECT_LIMIT: usize = 100;
 
 /// What the owner chose to share, changed by the CLI and read by the running agent.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -17,6 +19,8 @@ pub struct Control {
     pub paused: bool,
     pub music_hidden: bool,
     pub note: Option<Note>,
+    /// Project folders that may be named publicly, with the name to show.
+    pub projects: BTreeMap<PathBuf, String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -38,14 +42,35 @@ impl Control {
         let path = path()?;
         let draft = path.with_extension("tmp");
 
-        config::private_file()
-            .create(true)
-            .truncate(true)
-            .open(&draft)?
-            .write_all(&serde_json::to_vec_pretty(self)?)?;
+        config::write_private(&draft, &serde_json::to_vec_pretty(self)?)?;
         fs::rename(draft, path)?;
 
         Ok(())
+    }
+}
+
+impl Control {
+    pub fn allow_project(&mut self, folder: PathBuf, name: Option<String>) -> Result<()> {
+        let name = name
+            .or_else(|| Some(folder.file_name()?.to_string_lossy().into_owned()))
+            .context("folder ini perlu --name")?;
+        let name = name.trim();
+        ensure!(!name.is_empty(), "nama project kosong");
+        ensure!(
+            name.chars().count() <= PROJECT_LIMIT,
+            "nama project maksimal {PROJECT_LIMIT} karakter"
+        );
+        self.projects.insert(folder, name.into());
+
+        Ok(())
+    }
+
+    /// The public name for a folder, or `None` when it must stay private.
+    pub fn project_name(&self, folder: &Path) -> Option<&str> {
+        folder
+            .ancestors()
+            .find_map(|ancestor| self.projects.get(ancestor))
+            .map(String::as_str)
     }
 }
 
@@ -111,6 +136,20 @@ mod tests {
         for invalid in ["", "30", "0m", "h", "m", "-5m", "1m2h"] {
             assert!(parse_duration(invalid).is_err(), "{invalid} should be invalid");
         }
+    }
+
+    #[test]
+    fn only_allowed_folders_have_a_public_name() {
+        let mut control = Control::default();
+        control.allow_project("/work/kairos".into(), None).unwrap();
+        control
+            .allow_project("/work/secret".into(), Some("sesuatu".into()))
+            .unwrap();
+
+        assert_eq!(control.project_name(Path::new("/work/kairos/agent")), Some("kairos"));
+        assert_eq!(control.project_name(Path::new("/work/secret")), Some("sesuatu"));
+        assert_eq!(control.project_name(Path::new("/work/kairos-client")), None);
+        assert_eq!(control.project_name(Path::new("/work")), None);
     }
 
     #[test]

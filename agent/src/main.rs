@@ -1,3 +1,4 @@
+mod claude;
 mod config;
 mod control;
 mod report;
@@ -5,8 +6,10 @@ mod sensors;
 mod service;
 mod status;
 
+use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
+use std::{env, fs};
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -52,8 +55,31 @@ enum Command {
         #[arg(long = "for", value_parser = control::parse_duration, requires = "message")]
         duration: Option<Duration>,
     },
+    /// Atur project yang namanya boleh tampil
+    Project {
+        #[command(subcommand)]
+        action: ProjectAction,
+    },
+    /// Terima kejadian dari hook Claude Code
+    #[command(hide = true)]
+    Hook,
     /// Tampilkan persis data yang dikirim saat ini
     Preview,
+}
+
+#[derive(Subcommand)]
+enum ProjectAction {
+    /// Izinkan sebuah folder, bawaannya folder ini
+    Add {
+        folder: Option<PathBuf>,
+        /// Nama yang tampil, bawaannya nama folder
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Jadikan privat lagi
+    Remove { folder: Option<PathBuf> },
+    /// Lihat project yang diizinkan
+    List,
 }
 
 #[derive(Clone, Copy, PartialEq, ValueEnum)]
@@ -88,11 +114,44 @@ fn main() -> Result<()> {
             let note = message.map(|text| Note::new(&text, duration)).transpose()?;
             change(|control| control.note = note)
         }
+        Command::Project { action } => project(action),
+        Command::Hook => {
+            // Claude Code must never notice a problem here...
+            let _ = claude::record();
+            Ok(())
+        }
         Command::Preview => {
             let control = Control::load()?;
             let report = Report::collect(&control, &Config::load()?);
             println!("{}", serde_json::to_string_pretty(&report)?);
             remind_if_paused(&control);
+            Ok(())
+        }
+    }
+}
+
+fn project(action: ProjectAction) -> Result<()> {
+    let resolve = |folder: Option<PathBuf>| -> Result<PathBuf> {
+        let folder = folder.map_or_else(env::current_dir, Ok)?;
+        Ok(fs::canonicalize(&folder).unwrap_or(folder))
+    };
+
+    match action {
+        ProjectAction::Add { folder, name } => {
+            let mut control = Control::load()?;
+            control.allow_project(resolve(folder)?, name)?;
+            change(|saved| saved.projects = control.projects)
+        }
+        ProjectAction::Remove { folder } => {
+            let folder = resolve(folder)?;
+            change(|control| {
+                control.projects.remove(&folder);
+            })
+        }
+        ProjectAction::List => {
+            for (folder, name) in Control::load()?.projects {
+                println!("{name:<20}{}", folder.display());
+            }
             Ok(())
         }
     }

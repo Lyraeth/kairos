@@ -1,8 +1,10 @@
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
+use jiff::Timestamp;
 use serde::Serialize;
 
+use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
 use crate::sensors::{self, Music};
@@ -14,7 +16,22 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct Report {
     state: State,
     note: Option<String>,
+    coding: Option<Coding>,
+    claude: Option<Claude>,
     music: Option<Music>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct Coding {
+    project: Option<String>,
+    since: Timestamp,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct Claude {
+    activity: Activity,
+    project: Option<String>,
+    since: Timestamp,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -30,6 +47,8 @@ impl Report {
         Self {
             state: State::Offline,
             note: None,
+            coding: None,
+            claude: None,
             music: None,
         }
     }
@@ -42,7 +61,7 @@ impl Report {
         let music = if control.music_hidden { None } else { sensors::music() };
         let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
 
-        Self::assemble(control, music, is_idle)
+        Self::assemble(control, &claude::sessions(), music, is_idle)
     }
 
     pub fn send(&self, config: &Config) -> Result<()> {
@@ -74,7 +93,7 @@ impl Report {
         self.state == State::Offline
     }
 
-    fn assemble(control: &Control, music: Option<Music>, is_idle: bool) -> Self {
+    fn assemble(control: &Control, sessions: &[Session], music: Option<Music>, is_idle: bool) -> Self {
         let note = control.note.as_ref().and_then(|note| note.text_at(SystemTime::now()));
 
         Self {
@@ -84,8 +103,27 @@ impl Report {
                 State::Online
             },
             note: note.map(Into::into),
+            coding: if is_idle {
+                None
+            } else {
+                Coding::from_sessions(control, sessions)
+            },
+            claude: sessions.first().map(|session| Claude {
+                activity: session.activity,
+                project: control.project_name(&session.project).map(Into::into),
+                since: session.since,
+            }),
             music,
         }
+    }
+}
+
+impl Coding {
+    fn from_sessions(control: &Control, sessions: &[Session]) -> Option<Self> {
+        Some(Self {
+            project: control.project_name(&sessions.first()?.project).map(Into::into),
+            since: sessions.iter().map(|session| session.started_at).min()?,
+        })
     }
 }
 
@@ -97,12 +135,39 @@ mod tests {
     fn idle_means_away_unless_music_is_playing() {
         let control = Control::default();
 
-        assert_eq!(Report::assemble(&control, None, true).state, State::Away);
-        assert_eq!(Report::assemble(&control, None, false).state, State::Online);
+        assert_eq!(Report::assemble(&control, &[], None, true).state, State::Away);
+        assert_eq!(Report::assemble(&control, &[], None, false).state, State::Online);
         assert_eq!(
-            Report::assemble(&control, Music::new("Resonance", "HOME"), true).state,
+            Report::assemble(&control, &[], Music::new("Resonance", "HOME"), true).state,
             State::Online
         );
+    }
+
+    fn session(project: &str) -> Session {
+        Session {
+            project: project.into(),
+            activity: Activity::Working,
+            since: Timestamp::UNIX_EPOCH,
+            started_at: Timestamp::UNIX_EPOCH,
+            updated_at: Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    fn claude_can_keep_working_while_the_owner_is_away() {
+        let report = Report::assemble(&Control::default(), &[session("/work/kairos")], None, true);
+
+        assert_eq!(report.state, State::Away);
+        assert_eq!(report.coding, None);
+        assert_eq!(report.claude.unwrap().activity, Activity::Working);
+    }
+
+    #[test]
+    fn folders_outside_the_allow_list_never_leave_the_computer() {
+        let report = Report::assemble(&Control::default(), &[session("/work/client-x")], None, false);
+
+        assert!(!serde_json::to_string(&report).unwrap().contains("client-x"));
+        assert!(report.coding.is_some());
     }
 
     #[test]

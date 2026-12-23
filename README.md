@@ -56,4 +56,7 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos music off` / `kairos music on` | Hide or show music |
 | `kairos status` | Show whether the agent and server are up, and every setting |
 | `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
+| `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
 | `kairos preview` | Print exactly what is being sent |
+
+To show Claude Code activity, run `kairos hook` from the `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd` hooks in `~/.claude/settings.json`. It keeps only the session's folder, state, and times on this computer, never prompts or file names.

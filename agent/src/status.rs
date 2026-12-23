@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
 
+use crate::claude::{self, Activity};
 use crate::config::{self, Config};
 use crate::control::Control;
 use crate::report::Report;
@@ -107,6 +108,18 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
     row(
         "Diputar",
         &sensors::music().map_or("tidak ada".into(), |music| music.to_string()),
+    );
+    row(
+        "Claude",
+        &claude::sessions().first().map_or("tidak ada".into(), |session| {
+            let activity = match session.activity {
+                Activity::Working => "lagi kerja",
+                Activity::Waiting => "nunggu jawaban",
+            };
+            let project = control.project_name(&session.project).unwrap_or("project privat");
+
+            format!("{activity} di {project}")
+        }),
     );
     row("Pesan", note.as_deref().unwrap_or("tidak ada"));
     row("Tampil", visible_state(running, control, config));
