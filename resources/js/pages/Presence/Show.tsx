@@ -163,13 +163,23 @@ function MusicRow({ music, now }: { music: NonNullable<Presence['music']>; now: 
 }
 
 function SongProgress({ position, length }: { position: number; length: number }) {
+    const played = position / Math.max(length, 1);
+    const glide = 'ease-linear motion-safe:transition-transform motion-safe:duration-1000';
+
     return (
         <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
-            <span aria-hidden="true" className="h-px grow bg-border">
+            <span aria-hidden="true" className="relative h-0.5 grow bg-border">
                 <span
-                    className="block h-full origin-left bg-primary ease-linear motion-safe:transition-transform motion-safe:duration-1000"
-                    style={{ transform: `scaleX(${position / Math.max(length, 1)})` }}
+                    className={`block h-full origin-left bg-primary ${glide}`}
+                    style={{ transform: `scaleX(${played})` }}
                 />
+                {/* As wide as the marker's path, so moving it by a percentage keeps the marker on the line. */}
+                <span
+                    className={`absolute -top-[3px] right-2 left-0 ${glide}`}
+                    style={{ transform: `translateX(${played * 100}%)` }}
+                >
+                    <span className="block size-2 bg-primary" />
+                </span>
             </span>
             {clock(position)} / {clock(length)}
         </span>
