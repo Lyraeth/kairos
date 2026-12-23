@@ -1,0 +1,134 @@
+import type { MascotKind, Presence } from '@/types/presence';
+
+export type Language = 'id' | 'en';
+
+export type Topic = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | 'codingToMusic' | 'music' | 'idle';
+
+export type Connection = 'connecting' | 'live' | 'polling' | 'lost';
+
+type Rows = 'coding' | 'claude' | 'limits' | 'music' | 'app';
+
+export interface Text {
+    states: Record<Presence['state'], string>;
+    connections: Record<Connection, string>;
+    rows: Record<Rows, string>;
+    working: string;
+    waiting: string;
+    privateProject: string;
+    fiveHours: string;
+    weekly: string;
+    justNow: string;
+    duration: (minutes: number) => string;
+    days: (days: number, hours: number) => string;
+    /** Without a time left, the window resets any moment now. */
+    resets: (left: string | null) => string;
+    today: (duration: string, isOnline: boolean) => string;
+    headline: (presence: Presence) => string;
+    madeWith: string;
+    chooseLanguage: string;
+    greetMascot: string;
+    /** Lines stay under about 36 characters, so they fit on one row on a phone. */
+    mascotLines: Record<Topic, [string, string, string]>;
+    mascotAppLine: (app: string) => string;
+    mascotCries: Record<MascotKind, string>;
+    mascotReplies: (cry: string) => string[];
+    mascotSleepyReplies: string[];
+}
+
+const id: Text = {
+    states: { online: 'Online', away: 'Away', offline: 'Offline' },
+    connections: {
+        connecting: 'Menyambung',
+        live: 'Live',
+        polling: 'Diperbarui tiap 10 detik',
+        lost: 'Koneksi terputus, mencoba lagi',
+    },
+    rows: { coding: 'Ngoding', claude: 'Claude', limits: 'Limit Claude', music: 'Musik', app: 'Aplikasi' },
+    working: 'lagi kerja',
+    waiting: 'nunggu jawaban',
+    privateProject: 'project privat',
+    fiveHours: '5 jam',
+    weekly: 'Mingguan',
+    justNow: 'baru aja',
+    duration: (minutes) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}j ${minutes % 60}m`),
+    days: (days, hours) => `${days}h ${hours}j`,
+    resets: (left) => (left ? `reset ${left} lagi` : 'reset sebentar lagi'),
+    today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} hari ini`,
+    headline: ({ state, coding, claude, music, app }) => {
+        if (state === 'offline') return 'Lagi nggak di depan laptop.';
+        if (state === 'away')
+            return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
+
+        const activity = coding ? `ngoding${claude ? ' bareng Claude' : ''}` : app && `buka ${app.name}`;
+
+        if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
+        return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
+    },
+    madeWith: 'dibuat dengan kairos',
+    chooseLanguage: 'Pilih bahasa',
+    greetMascot: 'Sapa mascot',
+    mascotLines: {
+        asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
+        away: ['bentar, dia lagi keluar', 'gua yang jaga laptopnya', 'kopinya masih anget, bentar lagi'],
+        waiting: ['eh, Claude nungguin tuh', 'Claude nanya, belum dijawab', 'halo? Claude butuh jawaban nih'],
+        supervising: ['Claude yang ngetik, gua ngawasin', 'gua mandornya di sini', 'Claude kerja, gua yang capek'],
+        coding: ['satu bug lagi, janji', 'di laptop gua jalan kok', 'jangan diajak ngobrol, lagi fokus'],
+        codingToMusic: ['ngoding pake backsound, mantap', 'bug-nya ikut goyang', 'ngetiknya ngikutin beat'],
+        music: ['volumenya naikin dikit', 'lagu ini enak juga', 'gua goyang dikit, jangan liat'],
+        idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
+    },
+    mascotAppLine: (app) => `${app} mulu dari tadi`,
+    mascotCries: { cat: 'mew!', fox: 'yip!', duck: 'kwek!' },
+    mascotReplies: (cry) => [`${cry} geli tau`, 'iya, iya, gua di sini', cry, 'sekali lagi gua gigit'],
+    mascotSleepyReplies: ['hmm... 5 menit lagi', 'hmm? bukan gua yang push...', 'ssst... zzz'],
+};
+
+const en: Text = {
+    states: { online: 'Online', away: 'Away', offline: 'Offline' },
+    connections: {
+        connecting: 'Connecting',
+        live: 'Live',
+        polling: 'Updated every 10 seconds',
+        lost: 'Connection lost, trying again',
+    },
+    rows: { coding: 'Coding', claude: 'Claude', limits: 'Claude limits', music: 'Music', app: 'App' },
+    working: 'working',
+    waiting: 'waiting for an answer',
+    privateProject: 'private project',
+    fiveHours: '5 hours',
+    weekly: 'Weekly',
+    justNow: 'just now',
+    duration: (minutes) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`),
+    days: (days, hours) => `${days}d ${hours}h`,
+    resets: (left) => (left ? `resets in ${left}` : 'resets soon'),
+    today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} today`,
+    headline: ({ state, coding, claude, music, app }) => {
+        if (state === 'offline') return 'Not at the laptop right now.';
+        if (state === 'away')
+            return claude?.activity === 'working' ? 'Away for a bit, Claude is still working.' : 'Away for a bit.';
+
+        const activity = coding ? `Coding${claude ? ' with Claude' : ''}` : app && `Using ${app.name}`;
+
+        if (activity) return `${activity}${music ? ' while listening to music' : ''}.`;
+        return music ? 'Listening to music.' : 'At the laptop.';
+    },
+    madeWith: 'made with kairos',
+    chooseLanguage: 'Choose a language',
+    greetMascot: 'Greet the mascot',
+    mascotLines: {
+        asleep: ['zzz', 'zzz... semicolon... zzz', "zzz... don't deploy yet..."],
+        away: ['back soon, probably', "I'm guarding the laptop", 'the coffee is still warm'],
+        waiting: ['psst, Claude is waiting', 'Claude asked something', 'hello? Claude needs an answer'],
+        supervising: ['Claude types, I supervise', "I'm the manager here", 'Claude works, I get tired'],
+        coding: ['one more bug, promise', 'it works on my laptop', 'shh, deep focus'],
+        codingToMusic: ['coding with a soundtrack, nice', 'even the bugs are dancing', 'typing to the beat'],
+        music: ['turn it up a little', 'this one is pretty good', "I'm dancing, don't look"],
+        idle: ['just chilling', 'click me if you dare', 'what should we do now'],
+    },
+    mascotAppLine: (app) => `${app} again, huh`,
+    mascotCries: { cat: 'mew!', fox: 'yip!', duck: 'quack!' },
+    mascotReplies: (cry) => [`${cry} that tickles`, "yes, yes, I'm here", cry, 'do that again and I bite'],
+    mascotSleepyReplies: ['hmm... 5 more minutes', "hmm? I didn't push that...", 'shh... zzz'],
+};
+
+export const texts: Record<Language, Text> = { id, en };

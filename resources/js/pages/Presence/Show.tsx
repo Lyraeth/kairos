@@ -1,12 +1,14 @@
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { LanguageProvider, LanguageSwitch, useText } from '@/components/language';
 import { LanguageIcon, languageName } from '@/components/language-icon';
 import type { Pose } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import type { Connection, Text } from '@/lib/text';
 import type { LimitWindow, MascotKind, Presence } from '@/types/presence';
 
 interface Snapshot {
@@ -17,8 +19,6 @@ interface Snapshot {
 interface Props extends Snapshot {
     preview?: boolean;
 }
-
-type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
 const offline: Omit<Presence, 'profile'> = {
     state: 'offline',
@@ -31,15 +31,6 @@ const offline: Omit<Presence, 'profile'> = {
     app: null,
 };
 
-const stateLabels = { online: 'Online', away: 'Away', offline: 'Offline' };
-
-const connectionLabels: Record<Connection, string> = {
-    connecting: 'Menyambung',
-    live: 'Live',
-    polling: 'Diperbarui tiap 10 detik',
-    lost: 'Koneksi terputus, mencoba lagi',
-};
-
 const refreshMilliseconds = 10_000;
 
 // The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
@@ -49,15 +40,24 @@ const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'of
 
 const mascots: MascotKind[] = ['cat', 'fox', 'duck'];
 
-export default function Show({ preview = false, ...initial }: Props) {
+export default function Show(props: Props) {
+    return (
+        <LanguageProvider>
+            <PresencePage {...props} />
+        </LanguageProvider>
+    );
+}
+
+function PresencePage({ preview = false, ...initial }: Props) {
+    const text = useText();
     const { presence, now, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, online_minutes_today, note, coding, claude, limits, music, app } = current;
-    const headline = note ?? headlineFor(current);
+    const headline = note ?? text.headline(current);
 
     return (
         <>
-            <Head title={`${profile.name} · ${stateLabels[state]}`} />
+            <Head title={`${profile.name} · ${text.states[state]}`} />
 
             <div className="flex min-h-dvh flex-col px-4 sm:px-8">
                 <main className="mx-auto flex w-full max-w-2xl grow flex-col justify-center border-x">
@@ -74,12 +74,11 @@ export default function Show({ preview = false, ...initial }: Props) {
                                         className={`rounded-none ${state === 'offline' ? 'text-muted-foreground' : ''}`}
                                     >
                                         <StateDot state={state} />
-                                        <Fade id={state}>{stateLabels[state]}</Fade>
+                                        <Fade id={state}>{text.states[state]}</Fade>
                                     </Badge>
                                     {online_minutes_today !== null && online_minutes_today > 0 && (
                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                            {state !== 'online' && 'online '}
-                                            {duration(online_minutes_today)} hari ini
+                                            {text.today(text.duration(online_minutes_today), state === 'online')}
                                         </span>
                                     )}
                                 </div>
@@ -95,9 +94,9 @@ export default function Show({ preview = false, ...initial }: Props) {
                         <Reveal value={coding}>
                             {(coding) => (
                                 <Row
-                                    label="Ngoding"
+                                    label={text.rows.coding}
                                     id={[coding.project, coding.editor, coding.language].join()}
-                                    duration={elapsed(coding.since, now)}
+                                    duration={elapsed(text, coding.since, now)}
                                 >
                                     <CodingDetails coding={coding} />
                                 </Row>
@@ -106,21 +105,21 @@ export default function Show({ preview = false, ...initial }: Props) {
                         <Reveal value={claude}>
                             {(claude) => (
                                 <Row
-                                    label="Claude"
+                                    label={text.rows.claude}
                                     id={[claude.activity, claude.project].join()}
-                                    duration={elapsed(claude.since, now)}
+                                    duration={elapsed(text, claude.since, now)}
                                 >
-                                    {claude.activity === 'working' ? 'lagi kerja' : 'nunggu jawaban'}
-                                    <Detail>{claude.project ?? 'project privat'}</Detail>
+                                    {claude.activity === 'working' ? text.working : text.waiting}
+                                    <Detail>{claude.project ?? text.privateProject}</Detail>
                                 </Row>
                             )}
                         </Reveal>
                         <Reveal value={limits}>
                             {({ five_hour, seven_day }) => (
-                                <Row label="Limit Claude" id="limits">
+                                <Row label={text.rows.limits} id="limits">
                                     <span className="grid gap-3">
-                                        {five_hour && <Limit label="5 jam" window={five_hour} now={now} />}
-                                        {seven_day && <Limit label="Mingguan" window={seven_day} now={now} />}
+                                        {five_hour && <Limit label={text.fiveHours} window={five_hour} now={now} />}
+                                        {seven_day && <Limit label={text.weekly} window={seven_day} now={now} />}
                                     </span>
                                 </Row>
                             )}
@@ -128,14 +127,14 @@ export default function Show({ preview = false, ...initial }: Props) {
                         <Reveal value={music}>{(music) => <MusicRow music={music} now={now} />}</Reveal>
                         <Reveal value={app}>
                             {(app) => (
-                                <Row label="Aplikasi" id={app.name} duration={elapsed(app.since, now)}>
+                                <Row label={text.rows.app} id={app.name} duration={elapsed(text, app.since, now)}>
                                     {app.name}
                                 </Row>
                             )}
                         </Reveal>
                     </Card>
 
-                    <ConnectionIndicator connection={preview ? 'live' : connection} />
+                    <Footer connection={preview ? 'live' : connection} />
                 </main>
 
                 {preview && <PreviewNav mascot={profile.mascot} />}
@@ -166,12 +165,13 @@ function Row({ label, id, duration, children }: RowProps) {
 
 function MusicRow({ music, now }: { music: NonNullable<Presence['music']>; now: string }) {
     const { title, artist, started_at, length_seconds } = music;
+    const text = useText();
     const position = useSecondsSince(started_at, now);
     const hasProgress = position !== null && length_seconds !== null;
 
     return (
         <Row
-            label="Musik"
+            label={text.rows.music}
             id={[title, artist].join()}
             duration={position !== null && !hasProgress ? clock(position) : undefined}
         >
@@ -207,6 +207,7 @@ function SongProgress({ position, length }: { position: number; length: number }
 }
 
 function Limit({ label, window, now }: { label: string; window: LimitWindow; now: string }) {
+    const text = useText();
     const { used_percentage, resets_at } = window;
 
     return (
@@ -215,7 +216,9 @@ function Limit({ label, window, now }: { label: string; window: LimitWindow; now
                 <span className="tabular-nums">
                     {label} {used_percentage}%
                 </span>
-                <span className="text-muted-foreground tabular-nums">reset {remaining(resets_at, now)}</span>
+                <span className="text-muted-foreground tabular-nums">
+                    {text.resets(remaining(text, resets_at, now))}
+                </span>
             </span>
             <span aria-hidden="true" className="h-0.5 bg-border">
                 <span
@@ -228,15 +231,16 @@ function Limit({ label, window, now }: { label: string; window: LimitWindow; now
 }
 
 function CodingDetails({ coding }: { coding: NonNullable<Presence['coding']> }) {
+    const text = useText();
     const { is_private, editor, language } = coding;
-    const project = coding.project ?? (is_private ? 'project privat' : null);
+    const project = coding.project ?? (is_private ? text.privateProject : null);
     const details = [languageName(language), project && editor].filter(Boolean).join(' · ');
 
     return (
         <span className="flex gap-2.5">
             <LanguageIcon id={language} className="mt-0.5 size-4 shrink-0" />
             <span className="min-w-0">
-                {project ?? editor ?? 'project privat'}
+                {project ?? editor ?? text.privateProject}
                 {details && <Detail>{details}</Detail>}
             </span>
         </span>
@@ -259,15 +263,23 @@ function Corners() {
     ));
 }
 
-function ConnectionIndicator({ connection }: { connection: Connection }) {
+function Footer({ connection }: { connection: Connection }) {
+    const text = useText();
+
     return (
-        <div className="flex items-center gap-2 px-5 py-4 text-xs text-muted-foreground sm:px-8">
-            <span
-                aria-hidden="true"
-                className={`size-1.5 ${connection === 'live' ? 'bg-primary motion-safe:animate-live' : 'bg-border'}`}
-            />
-            {connectionLabels[connection]}
-        </div>
+        <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-xs text-muted-foreground sm:px-8">
+            <span className="flex items-center gap-2">
+                <span
+                    aria-hidden="true"
+                    className={`size-1.5 ${connection === 'live' ? 'bg-primary motion-safe:animate-live' : 'bg-border'}`}
+                />
+                {text.connections[connection]}
+            </span>
+            <span className="flex items-center gap-4">
+                {text.madeWith}
+                <LanguageSwitch />
+            </span>
+        </footer>
     );
 }
 
@@ -403,35 +415,18 @@ function poseFor({ state, coding, music }: Presence): Pose {
     return music ? 'music' : 'idle';
 }
 
-function headlineFor({ state, coding, claude, music, app }: Presence) {
-    if (state === 'offline') return 'Lagi nggak di depan laptop.';
-    if (state === 'away')
-        return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
-
-    const activity = coding ? `ngoding${claude ? ' bareng Claude' : ''}` : app && `buka ${app.name}`;
-
-    if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
-    return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
-}
-
-function elapsed(since: string, now: string) {
+function elapsed(text: Text, since: string, now: string) {
     const minutes = Math.max(0, Math.floor((Date.parse(now) - Date.parse(since)) / 60_000));
 
-    return minutes > 0 ? duration(minutes) : 'baru aja';
+    return minutes > 0 ? text.duration(minutes) : text.justNow;
 }
 
-function duration(minutes: number) {
-    const hours = Math.floor(minutes / 60);
-
-    return hours > 0 ? `${hours}j ${minutes % 60}m` : `${minutes}m`;
-}
-
-function remaining(until: string, now: string) {
+function remaining(text: Text, until: string, now: string) {
     const minutes = Math.floor((Date.parse(until) - Date.parse(now)) / 60_000);
     const hours = Math.floor(minutes / 60);
 
-    if (minutes < 1) return 'sebentar lagi';
-    return hours >= 24 ? `${Math.floor(hours / 24)}h ${hours % 24}j lagi` : `${duration(minutes)} lagi`;
+    if (minutes < 1) return null;
+    return hours >= 24 ? text.days(Math.floor(hours / 24), hours % 24) : text.duration(minutes);
 }
 
 function clock(seconds: number) {

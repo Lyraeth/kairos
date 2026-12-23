@@ -1,31 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { useText } from '@/components/language';
 import { Mascot, type Pose } from '@/components/mascot';
 import { Fade } from '@/components/motion';
 import { speak } from '@/lib/mascot-voice';
+import type { Text, Topic } from '@/lib/text';
 import type { MascotKind, Presence } from '@/types/presence';
-
-type Topic = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | 'codingToMusic' | 'music' | 'idle';
 
 const lineMilliseconds = 12_000;
 const replyMilliseconds = 4_000;
-
-// Lines stay under about 36 characters, so they fit on one row on a phone.
-const lines: Record<Topic, [string, string, string]> = {
-    asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
-    away: ['bentar, dia lagi keluar', 'gua yang jaga laptopnya', 'kopinya masih anget, bentar lagi'],
-    waiting: ['eh, Claude nungguin tuh', 'Claude nanya, belum dijawab', 'halo? Claude butuh jawaban nih'],
-    supervising: ['Claude yang ngetik, gua ngawasin', 'gua mandornya di sini', 'Claude kerja, gua yang capek'],
-    coding: ['satu bug lagi, janji', 'di laptop gua jalan kok', 'jangan diajak ngobrol, lagi fokus'],
-    codingToMusic: ['ngoding pake backsound, mantap', 'bug-nya ikut goyang', 'ngetiknya ngikutin beat'],
-    music: ['volumenya naikin dikit', 'lagu ini enak juga', 'gua goyang dikit, jangan liat'],
-    idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
-};
-
-const cries: Record<MascotKind, string> = { cat: 'mew!', fox: 'yip!', duck: 'kwek!' };
-
-const sleepyReplies = ['hmm... 5 menit lagi', 'hmm? bukan gua yang push...', 'ssst... zzz'];
 
 const hop: Keyframe[] = [0, -8, -12, -8, 0].map((offset) => ({ transform: `translateY(${offset}px)` }));
 
@@ -34,6 +18,7 @@ const crouching: Keyframe = { transform: 'scaleY(0.7)' };
 
 /** The mascot, commenting on what its owner is doing and answering when clicked. */
 export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Pose }) {
+    const text = useText();
     const { mascot } = presence.profile;
     const isAsleep = presence.state === 'offline';
     const button = useRef<HTMLButtonElement>(null);
@@ -48,7 +33,7 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
         return () => clearTimeout(next);
     }, [turn, isReply]);
 
-    const choices = isReply ? repliesFor(mascot, isAsleep) : linesFor(presence);
+    const choices = isReply ? repliesFor(text, mascot, isAsleep) : linesFor(text, presence);
     const line = choices[turn % choices.length] ?? '';
 
     const answer = () => {
@@ -73,7 +58,7 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
                 ref={button}
                 type="button"
                 onClick={answer}
-                aria-label="Sapa mascot"
+                aria-label={text.greetMascot}
                 className="w-24 cursor-pointer outline-offset-4 outline-ring focus-visible:outline-2 sm:w-36"
             >
                 <ChangingMascot kind={mascot} pose={pose} />
@@ -136,12 +121,15 @@ function BubbleTail() {
 }
 
 /** Takes turns between everything going on, so no topic is repeated while another one waits. */
-function linesFor(presence: Presence) {
+function linesFor(text: Text, presence: Presence) {
     const topics = topicsFor(presence);
     const { state, app } = presence;
-    const appLines = state === 'online' && app ? [`${app.name} mulu dari tadi`] : [];
+    const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
 
-    return [...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => lines[topic][round])), ...appLines];
+    return [
+        ...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => text.mascotLines[topic][round])),
+        ...appLines,
+    ];
 }
 
 function topicsFor({ state, coding, claude, music }: Presence): Topic[] {
@@ -156,8 +144,6 @@ function topicsFor({ state, coding, claude, music }: Presence): Topic[] {
     return topics.length > 0 ? topics : ['idle'];
 }
 
-function repliesFor(mascot: MascotKind, isAsleep: boolean) {
-    const cry = cries[mascot];
-
-    return isAsleep ? sleepyReplies : [`${cry} geli tau`, 'iya, iya, gua di sini', cry, 'sekali lagi gua gigit'];
+function repliesFor(text: Text, mascot: MascotKind, isAsleep: boolean) {
+    return isAsleep ? text.mascotSleepyReplies : text.mascotReplies(text.mascotCries[mascot]);
 }
