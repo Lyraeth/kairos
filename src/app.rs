@@ -1,7 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, LOCAL_HOSTS, example_middleware, refuse_public_hosts};
+use crate::http::middleware::{HandleInertiaRequests, LOCAL_HOSTS, refuse_public_hosts};
 use crate::models::User;
 use crate::presence::CurrentPresence;
 use crate::routes;
@@ -36,8 +36,7 @@ pub fn configure() -> ApplicationBuilder {
                 api.prepend(refuse_public_hosts);
             });
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }
