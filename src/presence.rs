@@ -204,6 +204,10 @@ pub struct Music {
     pub title: String,
     #[validate(max_length(300))]
     pub artist: Option<String>,
+    /// When the song would have started had it played without a pause or seek.
+    pub started_at: Option<Timestamp>,
+    /// `None` when it is unknown or endless, like a live stream.
+    pub length_seconds: Option<u32>,
 }
 
 #[laravel::input]
@@ -265,6 +269,8 @@ impl Presence {
                     title: "lofi hip hop radio 📚 beats to relax/study to, all night long without a single break"
                         .into(),
                     artist: Some("Lofi Girl".into()),
+                    started_at: Some(minutes_ago(72)),
+                    length_seconds: None,
                 }),
                 app: Some(app("Chrome", 38)),
                 ..Self::quiet(State::Online)
@@ -320,6 +326,8 @@ fn music() -> Music {
     Music {
         title: "Resonance".into(),
         artist: Some("HOME".into()),
+        started_at: Some(minutes_ago(1)),
+        length_seconds: Some(212),
     }
 }
 

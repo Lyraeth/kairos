@@ -89,6 +89,13 @@ impl Report {
         report
     }
 
+    /// Ignores differences from the last report that are only measurement noise.
+    pub fn steady(&mut self, earlier: &Self) {
+        if let (Some(music), Some(earlier)) = (&mut self.music, &earlier.music) {
+            music.steady(earlier);
+        }
+    }
+
     fn add_app(&mut self, control: &Control) {
         let focused = sensors::focused_app().ok().flatten();
         let app = focused.as_ref().and_then(|focused| control.public_app(focused));

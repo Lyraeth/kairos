@@ -12,6 +12,6 @@ export interface Presence {
         since: string;
     } | null;
     claude: { activity: 'working' | 'waiting'; project: string | null; since: string } | null;
-    music: { title: string; artist: string | null } | null;
+    music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;
 }

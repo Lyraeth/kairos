@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { LanguageIcon, languageName } from '@/components/language-icon';
 import type { Pose } from '@/components/mascot';
@@ -105,14 +105,7 @@ export default function Show({ preview = false, ...initial }: Props) {
                                 </Row>
                             )}
                         </Reveal>
-                        <Reveal value={music}>
-                            {(music) => (
-                                <Row label="Musik" id={[music.title, music.artist].join()}>
-                                    {music.title}
-                                    {music.artist && <Detail>{music.artist}</Detail>}
-                                </Row>
-                            )}
-                        </Reveal>
+                        <Reveal value={music}>{(music) => <MusicRow music={music} now={now} />}</Reveal>
                         <Reveal value={app}>
                             {(app) => (
                                 <Row label="Aplikasi" id={app.name} duration={elapsed(app.since, now)}>
@@ -143,11 +136,43 @@ function Row({ label, id, duration, children }: RowProps) {
     return (
         <dl className="grid grid-cols-[5.5rem_1fr_auto] gap-3 border-t px-5 py-4 text-sm sm:grid-cols-[8rem_1fr_auto] sm:px-8">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 wrap-anywhere">
+            <dd className={`min-w-0 wrap-anywhere ${duration ? '' : 'col-span-2'}`}>
                 <Fade id={id}>{children}</Fade>
             </dd>
             {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
         </dl>
+    );
+}
+
+function MusicRow({ music, now }: { music: NonNullable<Presence['music']>; now: string }) {
+    const { title, artist, started_at, length_seconds } = music;
+    const position = useSecondsSince(started_at, now);
+    const hasProgress = position !== null && length_seconds !== null;
+
+    return (
+        <Row
+            label="Musik"
+            id={[title, artist].join()}
+            duration={position !== null && !hasProgress ? clock(position) : undefined}
+        >
+            {title}
+            {artist && <Detail>{artist}</Detail>}
+            {hasProgress && <SongProgress position={Math.min(position, length_seconds)} length={length_seconds} />}
+        </Row>
+    );
+}
+
+function SongProgress({ position, length }: { position: number; length: number }) {
+    return (
+        <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+            <span aria-hidden="true" className="h-px grow bg-border">
+                <span
+                    className="block h-full origin-left bg-primary ease-linear motion-safe:transition-transform motion-safe:duration-1000"
+                    style={{ transform: `scaleX(${position / Math.max(length, 1)})` }}
+                />
+            </span>
+            {clock(position)} / {clock(length)}
+        </span>
     );
 }
 
@@ -297,6 +322,29 @@ function usePresence(initial: Snapshot, enabled: boolean) {
     return { ...(isStreamNewer ? streamed : initial), connection };
 }
 
+/** Counts on its own between updates, by the server's clock because the visitor's may be wrong. */
+function useSecondsSince(since: string | null, now: string) {
+    const [seconds, setSeconds] = useState(() => secondsBetween(since, Date.parse(now)));
+    const serverOffset = useRef(-Infinity);
+
+    useEffect(() => {
+        // Updates arrive late by a varying amount, so the largest offset is the most accurate one.
+        serverOffset.current = Math.max(serverOffset.current, Date.parse(now) - performance.now());
+
+        const tick = () => setSeconds(secondsBetween(since, performance.now() + serverOffset.current));
+        tick();
+        const timer = setInterval(tick, 250);
+
+        return () => clearInterval(timer);
+    }, [since, now]);
+
+    return seconds;
+}
+
+function secondsBetween(since: string | null, now: number) {
+    return since === null ? null : Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
+}
+
 function poseFor({ state, coding, music }: Presence): Pose {
     if (state === 'offline') return 'sleeping';
     if (state === 'away') return 'away';
@@ -318,4 +366,12 @@ function elapsed(since: string, now: string) {
 
     if (hours > 0) return `${hours}j ${minutes % 60}m`;
     return minutes > 0 ? `${minutes}m` : 'baru aja';
+}
+
+function clock(seconds: number) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const padded = (value: number) => String(value).padStart(2, '0');
+
+    return `${hours > 0 ? `${hours}:${padded(minutes)}` : minutes}:${padded(seconds % 60)}`;
 }

@@ -298,7 +298,11 @@ fn run(config: &Config) -> Result<()> {
 
     loop {
         // An unreadable control file may be hiding a pause, so share nothing...
-        let report = Control::load().map_or_else(|_| Report::offline(), |control| Report::collect(&control, config));
+        let mut report =
+            Control::load().map_or_else(|_| Report::offline(), |control| Report::collect(&control, config));
+        if let Some((last, _)) = &sent {
+            report.steady(last);
+        }
 
         if is_due(&report, sent.as_ref()) {
             match report.send(config) {

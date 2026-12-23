@@ -102,7 +102,15 @@ async fn previews_are_hidden_outside_the_local_environment(app: Application) {
 async fn an_agent_update_appears_on_the_public_page(app: Application) {
     app.put("/api/presence")
         .token("test-token")
-        .json(json!({ "state": "online", "music": { "title": "Resonance", "artist": "HOME" } }))
+        .json(json!({
+            "state": "online",
+            "music": {
+                "title": "Resonance",
+                "artist": "HOME",
+                "started_at": "2026-12-23T04:44:36Z",
+                "length_seconds": 212,
+            },
+        }))
         .await
         .assert_no_content();
 
@@ -110,7 +118,9 @@ async fn an_agent_update_appears_on_the_public_page(app: Application) {
         .await
         .assert_inertia()
         .equals("presence.state", "online")
-        .equals("presence.music.title", "Resonance");
+        .equals("presence.music.title", "Resonance")
+        .equals("presence.music.started_at", "2026-12-23T04:44:36Z")
+        .equals("presence.music.length_seconds", 212);
 }
 
 #[laravel::test(app = app_with_token)]
