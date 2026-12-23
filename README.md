@@ -50,12 +50,10 @@ Any other reverse proxy works too, but it must pass on the original `Host` heade
 ### Update
 
 ```shell
-git pull
-npm ci
-cargo install --path agent
-deploy/install.sh
-kairos stop && kairos start
+kairos update
 ```
+
+It lists what is new, asks first, then pulls, builds, and installs the server and agent, and restarts the agent if it was running. It stops without touching anything when the repository has uncommitted changes or is not on `main`. If you moved the repository, add `--folder` with its new place once.
 
 Your settings are kept. Read the server's log with `journalctl --user -u kairos-server`.
 
@@ -83,6 +81,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
 | `kairos claude install` / `uninstall` | Add or remove the Claude Code hooks, after showing the changes; `--yes` skips the question |
+| `kairos update` | Get the newest version, and build and install it; `--yes` skips the question |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos preview` | Print exactly what is being sent |
 

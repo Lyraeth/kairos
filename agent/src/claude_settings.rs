@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::claude;
 use crate::language::tr;
+use crate::prompt::confirm;
 
 const EVENTS: [&str; 8] = [
     "UserPromptSubmit",
@@ -251,16 +252,6 @@ fn read(path: &Path) -> Result<Option<String>> {
     fs::read_to_string(path)
         .map(Some)
         .with_context(|| tr!("could not read {}", "tidak bisa membaca {}"; path.display()))
-}
-
-fn confirm(input: &mut impl BufRead, output: &mut impl Write) -> Result<bool> {
-    write!(output, "{}", tr!("Continue? [y/N]: ", "Lanjut? [y/N]: "))?;
-    output.flush()?;
-
-    let mut answer = String::new();
-    input.read_line(&mut answer)?;
-
-    Ok(["y", "ya", "yes"].contains(&answer.trim().to_lowercase().as_str()))
 }
 
 /// Returns the events that had no kairos hook yet.

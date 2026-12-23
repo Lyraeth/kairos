@@ -6,12 +6,14 @@ mod editor;
 mod language;
 mod limits;
 mod profile;
+mod prompt;
 mod report;
 mod sensors;
 mod service;
 mod status;
 mod today;
 mod tokens;
+mod update;
 mod web;
 
 use std::path::PathBuf;
@@ -96,6 +98,15 @@ enum Command {
     Claude {
         #[command(subcommand)]
         action: ClaudeAction,
+    },
+    /// Get the newest version, and build and install it
+    Update {
+        /// Where the kairos repository is, if it was moved
+        #[arg(long)]
+        folder: Option<PathBuf>,
+        /// Update without asking
+        #[arg(short, long)]
+        yes: bool,
     },
     /// Record an event from a Claude Code hook
     #[command(hide = true)]
@@ -261,6 +272,7 @@ fn main() -> Result<()> {
                 ClaudeAction::Uninstall { yes } => claude_settings::uninstall(yes, input, output),
             }
         }
+        Command::Update { folder, yes } => update::run(folder, yes),
         Command::Hook => {
             // Claude Code must never notice a problem here...
             let _ = claude::record();

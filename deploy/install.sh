@@ -81,6 +81,8 @@ systemctl --user restart kairos-server.service
 port=$(sed -n 's/^SERVER_PORT=//p' "$app/.env")
 for _ in {1..50}; do
     if curl -fsS -o /dev/null "http://127.0.0.1:$port/up" 2>/dev/null; then
+        # Tells `kairos update` which version is installed.
+        git rev-parse HEAD > "$app/commit" 2>/dev/null || true
         echo "The server runs at http://127.0.0.1:$port, and starts at every login."
         exit 0
     fi

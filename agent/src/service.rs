@@ -72,6 +72,24 @@ pub fn stop() -> Result<()> {
     Ok(())
 }
 
+/// Lets the running agent continue as the version that was just installed.
+pub fn restart_if_running() -> Result<()> {
+    if systemctl(&["is-active", UNIT]).is_ok() {
+        return systemctl(&["restart", UNIT]);
+    }
+    if RunningAgent::exists().unwrap_or(false) {
+        println!(
+            "{}",
+            tr!(
+                "The agent runs in another terminal. Restart it there to use the new version.",
+                "Agent jalan di terminal lain. Jalankan ulang di sana untuk memakai versi baru."
+            )
+        );
+    }
+
+    Ok(())
+}
+
 fn unit(executable: &Path) -> String {
     let executable = executable
         .display()
