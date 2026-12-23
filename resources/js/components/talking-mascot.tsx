@@ -6,18 +6,19 @@ import { Fade } from '@/components/motion';
 import { speak } from '@/lib/mascot-voice';
 import type { MascotKind, Presence } from '@/types/presence';
 
-type Mood = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | 'music' | 'idle';
+type Topic = 'asleep' | 'away' | 'waiting' | 'supervising' | 'coding' | 'codingToMusic' | 'music' | 'idle';
 
 const lineMilliseconds = 12_000;
 const replyMilliseconds = 4_000;
 
 // Lines stay under about 36 characters, so they fit on one row on a phone.
-const lines: Record<Mood, string[]> = {
+const lines: Record<Topic, [string, string, string]> = {
     asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
     away: ['bentar, dia lagi keluar', 'gua yang jaga laptopnya', 'kopinya masih anget, bentar lagi'],
     waiting: ['eh, Claude nungguin tuh', 'Claude nanya, belum dijawab', 'halo? Claude butuh jawaban nih'],
     supervising: ['Claude yang ngetik, gua ngawasin', 'gua mandornya di sini', 'Claude kerja, gua yang capek'],
     coding: ['satu bug lagi, janji', 'di laptop gua jalan kok', 'jangan diajak ngobrol, lagi fokus'],
+    codingToMusic: ['ngoding pake backsound, mantap', 'bug-nya ikut goyang', 'ngetiknya ngikutin beat'],
     music: ['volumenya naikin dikit', 'lagu ini enak juga', 'gua goyang dikit, jangan liat'],
     idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
 };
@@ -34,8 +35,7 @@ const crouching: Keyframe = { transform: 'scaleY(0.7)' };
 /** The mascot, commenting on what its owner is doing and answering when clicked. */
 export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Pose }) {
     const { mascot } = presence.profile;
-    const mood = moodFor(presence);
-    const isAsleep = mood === 'asleep';
+    const isAsleep = presence.state === 'offline';
     const button = useRef<HTMLButtonElement>(null);
     const [{ turn, isReply }, setSpeech] = useState({ turn: 0, isReply: false });
 
@@ -48,7 +48,7 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
         return () => clearTimeout(next);
     }, [turn, isReply]);
 
-    const choices = isReply ? repliesFor(mascot, isAsleep) : lines[mood];
+    const choices = isReply ? repliesFor(mascot, isAsleep) : linesFor(presence);
     const line = choices[turn % choices.length] ?? '';
 
     const answer = () => {
@@ -135,12 +135,25 @@ function BubbleTail() {
     );
 }
 
-function moodFor({ state, coding, claude, music }: Presence): Mood {
-    if (state === 'offline') return 'asleep';
-    if (state === 'away') return 'away';
-    if (claude) return claude.activity === 'waiting' ? 'waiting' : 'supervising';
-    if (coding) return 'coding';
-    return music ? 'music' : 'idle';
+/** Takes turns between everything going on, so no topic is repeated while another one waits. */
+function linesFor(presence: Presence) {
+    const topics = topicsFor(presence);
+    const { state, app } = presence;
+    const appLines = state === 'online' && app ? [`${app.name} mulu dari tadi`] : [];
+
+    return [...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => lines[topic][round])), ...appLines];
+}
+
+function topicsFor({ state, coding, claude, music }: Presence): Topic[] {
+    if (state === 'offline') return ['asleep'];
+    if (state === 'away') return ['away'];
+
+    const topics: Topic[] = [];
+    if (claude) topics.push(claude.activity === 'waiting' ? 'waiting' : 'supervising');
+    if (coding) topics.push('coding');
+    if (music) topics.push(coding ? 'codingToMusic' : 'music');
+
+    return topics.length > 0 ? topics : ['idle'];
 }
 
 function repliesFor(mascot: MascotKind, isAsleep: boolean) {

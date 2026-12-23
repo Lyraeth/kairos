@@ -362,11 +362,14 @@ function poseFor({ state, coding, music }: Presence): Pose {
     return music ? 'music' : 'idle';
 }
 
-function headlineFor({ state, coding, claude, music }: Presence) {
+function headlineFor({ state, coding, claude, music, app }: Presence) {
     if (state === 'offline') return 'Lagi nggak di depan laptop.';
     if (state === 'away')
         return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
-    if (coding) return claude?.activity === 'working' ? 'Lagi ngoding bareng Claude.' : 'Lagi ngoding.';
+
+    const activity = coding ? `ngoding${claude ? ' bareng Claude' : ''}` : app && `buka ${app.name}`;
+
+    if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
     return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
 }
 
