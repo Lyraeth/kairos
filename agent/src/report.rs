@@ -7,10 +7,11 @@ use serde::Serialize;
 use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
-use crate::editor;
+use crate::editor::{self, EditorContext, EditorUse};
 use crate::sensors::{self, Music};
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+const LANGUAGE_LIMIT: usize = 50;
 
 /// Everything that leaves this computer.
 #[derive(Debug, PartialEq, Serialize)]
@@ -32,6 +33,9 @@ struct ActiveApp {
 #[derive(Debug, PartialEq, Serialize)]
 struct Coding {
     project: Option<String>,
+    is_private: bool,
+    editor: Option<String>,
+    language: Option<String>,
     since: Timestamp,
 }
 
@@ -81,17 +85,40 @@ impl Report {
 
     fn add_app(&mut self, control: &Control) {
         let focused = sensors::focused_app().ok().flatten();
-        let allowed = focused.and_then(|focused| Some((control.public_app(&focused)?, focused.since)));
-        let is_editor = allowed.as_ref().is_some_and(|(app, _)| app.is_editor);
+        let app = focused.as_ref().and_then(|focused| control.public_app(focused));
+        let is_editor = app.as_ref().is_some_and(|app| app.is_editor);
 
-        self.app = allowed.map(|(app, since)| ActiveApp { name: app.name, since });
+        self.app = focused.as_ref().zip(app).map(|(focused, app)| ActiveApp {
+            name: app.name,
+            since: focused.since,
+        });
 
-        if let Some(editor_since) = editor::active_since(is_editor) {
-            let coding = self.coding.get_or_insert(Coding {
-                project: None,
-                since: editor_since,
-            });
-            coding.since = coding.since.min(editor_since);
+        if let Some(editor) = editor::current(focused.filter(|_| is_editor)) {
+            self.add_editor(control, &editor, editor.context());
+        }
+    }
+
+    fn add_editor(&mut self, control: &Control, editor: &EditorUse, context: Option<EditorContext>) {
+        // The editor may have been hidden since it was last in front...
+        let Some(app) = control.public_app(&editor.app) else {
+            return;
+        };
+        let context = context.unwrap_or_default();
+        let coding = self.coding.get_or_insert(Coding {
+            project: None,
+            is_private: false,
+            editor: None,
+            language: None,
+            since: editor.since,
+        });
+
+        coding.since = coding.since.min(editor.since);
+        coding.editor = Some(app.name);
+        coding.language = context.language.filter(|language| language.len() <= LANGUAGE_LIMIT);
+
+        if let Some(folder) = context.project {
+            coding.project = control.project_name(&folder).map(Into::into);
+            coding.is_private = coding.project.is_none();
         }
     }
 
@@ -152,8 +179,13 @@ impl Report {
 
 impl Coding {
     fn from_sessions(control: &Control, sessions: &[Session]) -> Option<Self> {
+        let project = control.project_name(&sessions.first()?.project).map(String::from);
+
         Some(Self {
-            project: control.project_name(&sessions.first()?.project).map(Into::into),
+            is_private: project.is_none(),
+            project,
+            editor: None,
+            language: None,
             since: sessions.iter().map(|session| session.started_at).min()?,
         })
     }
@@ -200,6 +232,39 @@ mod tests {
 
         assert!(!serde_json::to_string(&report).unwrap().contains("client-x"));
         assert!(report.coding.is_some());
+    }
+
+    fn editing(folder: &str) -> Report {
+        let mut control = Control {
+            shows_all_apps: true,
+            ..Control::default()
+        };
+        control.allow_project("/work/kairos".into(), None).unwrap();
+        let editor: EditorUse = serde_json::from_value(serde_json::json!({
+            "app": { "id": "code.desktop", "name": "VS Code", "since": "1970-01-01T00:00:00Z" },
+            "since": "1970-01-01T00:00:00Z",
+            "seen_at": "1970-01-01T00:00:00Z",
+        }))
+        .unwrap();
+        let context = serde_json::from_value(serde_json::json!({
+            "editor": "vscode", "project": folder, "language": "rust",
+        }))
+        .unwrap();
+        let mut report = Report::assemble(&control, &[], None, false);
+        report.add_editor(&control, &editor, Some(context));
+
+        report
+    }
+
+    #[test]
+    fn an_editor_names_only_allowed_projects() {
+        let allowed = editing("/work/kairos").coding.unwrap();
+        assert_eq!(allowed.project.as_deref(), Some("kairos"));
+        assert_eq!(allowed.language.as_deref(), Some("rust"));
+
+        let private = editing("/work/client-x");
+        assert!(!serde_json::to_string(&private).unwrap().contains("client-x"));
+        assert!(private.coding.unwrap().is_private);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { LanguageIcon, languageName } from '@/components/language-icon';
 import { Mascot, type Pose } from '@/components/mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -57,7 +58,7 @@ export default function Show({ presence, now, preview = false }: Props) {
                             <dl>
                                 {coding && (
                                     <Row label="Ngoding" duration={elapsed(coding.since, now)}>
-                                        {coding.project ?? (claude ? 'project privat' : 'di editor')}
+                                        <CodingDetails coding={coding} />
                                     </Row>
                                 )}
                                 {claude && (
@@ -97,6 +98,22 @@ function Row({ label, duration, children }: { label: string; duration?: string; 
             <dd className="min-w-0 wrap-anywhere">{children}</dd>
             {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
         </div>
+    );
+}
+
+function CodingDetails({ coding }: { coding: NonNullable<Presence['coding']> }) {
+    const { is_private, editor, language } = coding;
+    const project = coding.project ?? (is_private ? 'project privat' : null);
+    const details = [languageName(language), project && editor].filter(Boolean).join(' · ');
+
+    return (
+        <span className="flex gap-2.5">
+            <LanguageIcon id={language} className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0">
+                {project ?? editor ?? 'project privat'}
+                {details && <Detail>{details}</Detail>}
+            </span>
+        </span>
     );
 }
 

@@ -63,12 +63,17 @@ pub enum State {
     Offline,
 }
 
-/// `project` is `None` when the project is not on the owner's allow list.
+/// `project` is `None` when it is unknown or, with `is_private`, not on the owner's allow list.
 #[laravel::input]
 #[derive(Clone, Serialize)]
 pub struct Coding {
     #[validate(max_length(100))]
     pub project: Option<String>,
+    pub is_private: bool,
+    #[validate(max_length(100))]
+    pub editor: Option<String>,
+    #[validate(max_length(50))]
+    pub language: Option<String>,
     pub since: Timestamp,
 }
 
@@ -131,7 +136,11 @@ impl Presence {
                 ..Self::quiet(State::Online)
             },
             Scenario::Coding => Self {
-                coding: Some(coding(Some("kairos"), 80)),
+                coding: Some(Coding {
+                    editor: Some("VS Code".into()),
+                    language: Some("typescriptreact".into()),
+                    ..coding(Some("kairos"), 80)
+                }),
                 music: Some(music()),
                 app: Some(app("VS Code", 12)),
                 ..Self::quiet(State::Online)
@@ -180,6 +189,9 @@ impl Presence {
 fn coding(project: Option<&str>, minutes: i64) -> Coding {
     Coding {
         project: project.map(Into::into),
+        is_private: project.is_none(),
+        editor: None,
+        language: None,
         since: minutes_ago(minutes),
     }
 }

@@ -1,0 +1,23 @@
+{
+    "name": "kairos",
+    "displayName": "Kairos",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Tells the Kairos agent on this computer which project folder and programming language are open. File names and contents are never sent.",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lyraeth/kairos"
+    },
+    "publisher": "lyraeth",
+    "main": "./extension.js",
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "extensionKind": [
+        "ui"
+    ],
+    "engines": {
+        "vscode": "^1.90.0"
+    }
+}

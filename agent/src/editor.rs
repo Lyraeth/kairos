@@ -1,50 +1,86 @@
-use std::fs;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use anyhow::Result;
 use jiff::{SignedDuration, Timestamp};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::sensors::FocusedApp;
 
 const EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(10);
 
 /// A stretch of editor use that survives short trips to other apps, such as reading docs.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-struct Use {
-    since: Timestamp,
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EditorUse {
+    pub app: FocusedApp,
+    pub since: Timestamp,
     seen_at: Timestamp,
 }
 
-/// When the current stretch of editor use began, if there is one.
-pub fn active_since(is_focused: bool) -> Option<Timestamp> {
-    let path = config::directory().ok()?.join("editor-use.json");
-    let previous = fs::read(&path)
-        .ok()
-        .and_then(|contents| serde_json::from_slice(&contents).ok());
-    let current = next(previous, is_focused, Timestamp::now())?;
-
-    if is_focused {
-        let _ = save(&path, &current);
-    }
-
-    Some(current.since)
+/// What an editor's own extension says is open. File names are never part of it.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct EditorContext {
+    editor: String,
+    pub project: Option<PathBuf>,
+    pub language: Option<String>,
 }
 
-fn next(previous: Option<Use>, is_focused: bool, now: Timestamp) -> Option<Use> {
-    let previous = previous.filter(|previous| now.duration_since(previous.seen_at) < EXPIRES_AFTER);
+/// Records what the editor extension sends on standard input.
+pub fn record() -> Result<()> {
+    let context: EditorContext = serde_json::from_reader(io::stdin().lock())?;
 
-    if !is_focused {
-        return previous;
+    config::write_private(&context_path()?, &serde_json::to_vec(&context)?)
+}
+
+/// The current stretch of editor use, continued by `focused` when an editor is in front.
+pub fn current(focused: Option<FocusedApp>) -> Option<EditorUse> {
+    let path = config::directory().ok()?.join("editor-use.json");
+    let is_focused = focused.is_some();
+    let current = next(read(&path), focused, Timestamp::now())?;
+
+    if is_focused {
+        let _ = serde_json::to_vec(&current).map(|contents| config::write_private(&path, &contents));
     }
 
-    Some(Use {
+    Some(current)
+}
+
+impl EditorUse {
+    pub fn context(&self) -> Option<EditorContext> {
+        read(&context_path().ok()?).filter(|context: &EditorContext| context.is_from(&self.app.id))
+    }
+}
+
+impl EditorContext {
+    fn is_from(&self, app_id: &str) -> bool {
+        let id = app_id.to_lowercase();
+        let is_vscode = self.editor == "vscode" && id.starts_with("code");
+
+        !self.editor.is_empty() && (is_vscode || id.contains(&self.editor))
+    }
+}
+
+fn next(previous: Option<EditorUse>, focused: Option<FocusedApp>, now: Timestamp) -> Option<EditorUse> {
+    let previous = previous.filter(|previous| now.duration_since(previous.seen_at) < EXPIRES_AFTER);
+    let Some(app) = focused else {
+        return previous;
+    };
+
+    Some(EditorUse {
+        app,
         since: previous.map_or(now, |previous| previous.since),
         seen_at: now,
     })
 }
 
-fn save(path: &std::path::Path, current: &Use) -> Result<()> {
-    config::write_private(path, &serde_json::to_vec(current)?)
+fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn context_path() -> Result<PathBuf> {
+    Ok(config::directory()?.join("editor-context.json"))
 }
 
 #[cfg(test)]
@@ -55,18 +91,39 @@ mod tests {
         Timestamp::UNIX_EPOCH + SignedDuration::from_mins(minutes)
     }
 
+    fn vscode() -> Option<FocusedApp> {
+        Some(FocusedApp {
+            id: "com.microsoft.VSCode.desktop".into(),
+            name: "Visual Studio Code".into(),
+            since: at(0),
+        })
+    }
+
     #[test]
     fn short_breaks_do_not_end_a_coding_stretch() {
-        let started = next(None, true, at(0));
-        let reading_docs = next(started, false, at(9));
-        let back = next(reading_docs, true, at(9)).unwrap();
+        let started = next(None, vscode(), at(0));
+        let reading_docs = next(started, None, at(9));
+        let back = next(reading_docs, vscode(), at(9)).unwrap();
 
         assert_eq!(back.since, at(0));
-        assert_eq!(next(Some(back), false, at(19)), None);
+        assert!(next(Some(back), None, at(19)).is_none());
     }
 
     #[test]
     fn other_apps_alone_are_not_coding() {
-        assert_eq!(next(None, false, at(0)), None);
+        assert!(next(None, None, at(0)).is_none());
+    }
+
+    #[test]
+    fn a_context_only_describes_the_editor_that_sent_it() {
+        let context = EditorContext {
+            editor: "vscode".into(),
+            ..EditorContext::default()
+        };
+
+        assert!(context.is_from("com.microsoft.VSCode.desktop"));
+        assert!(context.is_from("code.desktop"));
+        assert!(!context.is_from("cursor.desktop"));
+        assert!(!context.is_from("jetbrains-rustrover-061b53c7.desktop"));
     }
 }

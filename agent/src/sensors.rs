@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use jiff::Timestamp;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 const TEXT_LIMIT: usize = 300;
 const SEPARATOR: char = '\u{1f}';
@@ -15,6 +15,7 @@ pub struct Music {
     artist: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FocusedApp {
     pub id: String,
     pub name: String,

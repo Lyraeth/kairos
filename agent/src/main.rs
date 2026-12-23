@@ -69,6 +69,9 @@ enum Command {
     /// Terima kejadian dari hook Claude Code
     #[command(hide = true)]
     Hook,
+    /// Terima project dan bahasa dari extension editor
+    #[command(hide = true)]
+    Editor,
     /// Tampilkan persis data yang dikirim saat ini
     Preview,
 }
@@ -150,6 +153,7 @@ fn main() -> Result<()> {
             let _ = claude::record();
             Ok(())
         }
+        Command::Editor => editor::record(),
         Command::Preview => {
             let control = Control::load()?;
             let report = Report::collect(&control, &Config::load()?);

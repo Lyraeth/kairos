@@ -71,3 +71,10 @@ gnome-extensions pack gnome-extension --out-dir /tmp --force
 gnome-extensions install --force /tmp/kairos@lyraeth.shell-extension.zip
 gnome-extensions enable kairos@lyraeth   # after logging back in
 ```
+
+To show the project and language open in VS Code, install the extension in `vscode-extension/`. It never sends file names.
+
+```shell
+(cd vscode-extension && npx @vscode/vsce package --out /tmp/kairos.vsix)
+code --install-extension /tmp/kairos.vsix
+```

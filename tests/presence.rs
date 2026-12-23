@@ -64,6 +64,30 @@ async fn an_agent_update_appears_on_the_public_page(app: Application) {
 }
 
 #[laravel::test(app = app_with_token)]
+async fn the_page_shows_the_language_and_editor(app: Application) {
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({
+            "state": "online",
+            "coding": {
+                "project": "kairos",
+                "is_private": false,
+                "editor": "VS Code",
+                "language": "typescriptreact",
+                "since": "2026-12-23T04:44:36Z",
+            },
+        }))
+        .await
+        .assert_no_content();
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("presence.coding.editor", "VS Code")
+        .equals("presence.coding.language", "typescriptreact");
+}
+
+#[laravel::test(app = app_with_token)]
 async fn presence_expires_ninety_seconds_after_the_last_update(app: Application) {
     app.freeze_time();
     app.put("/api/presence")
