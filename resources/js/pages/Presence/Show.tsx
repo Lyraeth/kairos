@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { LanguageIcon, languageName } from '@/components/language-icon';
 import type { Pose } from '@/components/mascot';
+import { Fade, Reveal } from '@/components/motion';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -50,7 +51,7 @@ export default function Show({ preview = false, ...initial }: Props) {
     const { presence, now, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, note, coding, claude, music, app } = current;
-    const quiet = !coding && !claude && !music && !app;
+    const headline = note ?? headlineFor(current);
 
     return (
         <>
@@ -70,43 +71,55 @@ export default function Show({ preview = false, ...initial }: Props) {
                                     className={`rounded-none ${state === 'offline' ? 'text-muted-foreground' : ''}`}
                                 >
                                     <StateDot state={state} />
-                                    {stateLabels[state]}
+                                    <Fade id={state}>{stateLabels[state]}</Fade>
                                 </Badge>
                                 <h1 className="font-pixel text-4xl leading-none wrap-anywhere sm:text-5xl">
                                     {profile.name}
                                 </h1>
                                 <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">
-                                    {note ?? headlineFor(current)}
+                                    <Fade id={headline}>{headline}</Fade>
                                 </p>
                             </div>
                         </header>
 
-                        {!quiet && (
-                            <dl>
-                                {coding && (
-                                    <Row label="Ngoding" duration={elapsed(coding.since, now)}>
-                                        <CodingDetails coding={coding} />
-                                    </Row>
-                                )}
-                                {claude && (
-                                    <Row label="Claude" duration={elapsed(claude.since, now)}>
-                                        {claude.activity === 'working' ? 'lagi kerja' : 'nunggu jawaban'}
-                                        <Detail>{claude.project ?? 'project privat'}</Detail>
-                                    </Row>
-                                )}
-                                {music && (
-                                    <Row label="Musik">
-                                        {music.title}
-                                        {music.artist && <Detail>{music.artist}</Detail>}
-                                    </Row>
-                                )}
-                                {app && (
-                                    <Row label="Aplikasi" duration={elapsed(app.since, now)}>
-                                        {app.name}
-                                    </Row>
-                                )}
-                            </dl>
-                        )}
+                        <Reveal value={coding}>
+                            {(coding) => (
+                                <Row
+                                    label="Ngoding"
+                                    id={[coding.project, coding.editor, coding.language].join()}
+                                    duration={elapsed(coding.since, now)}
+                                >
+                                    <CodingDetails coding={coding} />
+                                </Row>
+                            )}
+                        </Reveal>
+                        <Reveal value={claude}>
+                            {(claude) => (
+                                <Row
+                                    label="Claude"
+                                    id={[claude.activity, claude.project].join()}
+                                    duration={elapsed(claude.since, now)}
+                                >
+                                    {claude.activity === 'working' ? 'lagi kerja' : 'nunggu jawaban'}
+                                    <Detail>{claude.project ?? 'project privat'}</Detail>
+                                </Row>
+                            )}
+                        </Reveal>
+                        <Reveal value={music}>
+                            {(music) => (
+                                <Row label="Musik" id={[music.title, music.artist].join()}>
+                                    {music.title}
+                                    {music.artist && <Detail>{music.artist}</Detail>}
+                                </Row>
+                            )}
+                        </Reveal>
+                        <Reveal value={app}>
+                            {(app) => (
+                                <Row label="Aplikasi" id={app.name} duration={elapsed(app.since, now)}>
+                                    {app.name}
+                                </Row>
+                            )}
+                        </Reveal>
                     </Card>
 
                     <ConnectionIndicator connection={preview ? 'live' : connection} />
@@ -118,13 +131,23 @@ export default function Show({ preview = false, ...initial }: Props) {
     );
 }
 
-function Row({ label, duration, children }: { label: string; duration?: string; children: ReactNode }) {
+interface RowProps {
+    label: string;
+    /** Changes whenever the content does, but not with the duration. */
+    id: string;
+    duration?: string;
+    children: ReactNode;
+}
+
+function Row({ label, id, duration, children }: RowProps) {
     return (
-        <div className="grid grid-cols-[5.5rem_1fr_auto] gap-3 border-t px-5 py-4 text-sm sm:grid-cols-[8rem_1fr_auto] sm:px-8">
+        <dl className="grid grid-cols-[5.5rem_1fr_auto] gap-3 border-t px-5 py-4 text-sm sm:grid-cols-[8rem_1fr_auto] sm:px-8">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 wrap-anywhere">{children}</dd>
+            <dd className="min-w-0 wrap-anywhere">
+                <Fade id={id}>{children}</Fade>
+            </dd>
             {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
-        </div>
+        </dl>
     );
 }
 
@@ -184,6 +207,7 @@ function PreviewNav({ mascot }: { mascot: MascotKind }) {
                 <Link
                     key={scenario}
                     href={`/preview/${scenario}?mascot=${mascot}`}
+                    preserveState
                     className="underline-offset-4 hover:text-foreground hover:underline"
                 >
                     {scenario}
@@ -194,6 +218,7 @@ function PreviewNav({ mascot }: { mascot: MascotKind }) {
                 <Link
                     key={kind}
                     href={`${url.split('?')[0]}?mascot=${kind}`}
+                    preserveState
                     className="underline-offset-4 hover:text-foreground hover:underline"
                 >
                     {kind}

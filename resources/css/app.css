@@ -36,6 +36,13 @@
     --animate-frame-a: frame-a 1s step-end infinite;
     --animate-frame-b: frame-b 1s step-end infinite;
     --animate-live: frame-a 2s step-end infinite;
+    --animate-appear: appear 250ms ease-out;
+
+    @keyframes appear {
+        0% {
+            opacity: 0;
+        }
+    }
 
     @keyframes frame-a {
         50% {

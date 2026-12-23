@@ -153,8 +153,8 @@ const mug: Pixels[] = [
     [17, 11, 1, 1, soft],
 ];
 
-function drawingFor(kind: MascotKind, pose: Pose): { base: Pixels[]; frames: [Pixels[], Pixels[]] } {
-    const { head, body, openEyes, sideEyes, closedEyes, headphones } = shapes[kind];
+function drawingFor(shape: Shape, pose: Pose): { base: Pixels[]; frames: [Pixels[], Pixels[]] } {
+    const { head, body, openEyes, sideEyes, closedEyes, headphones } = shape;
 
     switch (pose) {
         case 'idle':
@@ -199,8 +199,20 @@ function drawingFor(kind: MascotKind, pose: Pose): { base: Pixels[]; frames: [Pi
     }
 }
 
-export function Mascot({ kind, pose, className }: { kind: MascotKind; pose: Pose; className?: string }) {
-    const { base, frames } = drawingFor(kind, pose);
+interface Props {
+    kind: MascotKind;
+    pose: Pose;
+    isBlinking?: boolean;
+    className?: string;
+}
+
+export function Mascot({ kind, pose, isBlinking = false, className }: Props) {
+    const shape = shapes[kind];
+    const { closedEyes } = shape;
+    const { base, frames } = drawingFor(
+        isBlinking ? { ...shape, openEyes: closedEyes, sideEyes: closedEyes } : shape,
+        pose,
+    );
 
     return (
         <svg viewBox="0 -2 18 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>

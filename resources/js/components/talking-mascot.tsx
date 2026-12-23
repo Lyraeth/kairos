@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Mascot, type Pose } from '@/components/mascot';
+import { Fade } from '@/components/motion';
 import { speak } from '@/lib/mascot-voice';
 import type { MascotKind, Presence } from '@/types/presence';
 
@@ -26,6 +28,9 @@ const sleepyReplies = ['hmm... 5 menit lagi', 'hmm? bukan gua yang push...', 'ss
 
 const hop: Keyframe[] = [0, -8, -12, -8, 0].map((offset) => ({ transform: `translateY(${offset}px)` }));
 
+const standing: Keyframe = { transform: 'none' };
+const crouching: Keyframe = { transform: 'scaleY(0.7)' };
+
 /** The mascot, commenting on what its owner is doing and answering when clicked. */
 export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Pose }) {
     const { mascot } = presence.profile;
@@ -44,12 +49,13 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
     }, [turn, isReply]);
 
     const choices = isReply ? repliesFor(mascot, isAsleep) : lines[mood];
+    const line = choices[turn % choices.length] ?? '';
 
     const answer = () => {
         setSpeech({ turn: turn + 1, isReply: true });
         speak(mascot, isAsleep);
 
-        if (!isAsleep && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!isAsleep && !prefersReducedMotion()) {
             button.current?.animate(hop, { duration: 260, easing: 'steps(2)' });
         }
     };
@@ -60,7 +66,7 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
                 aria-live={isReply ? 'polite' : 'off'}
                 className="relative col-span-2 justify-self-start border bg-card px-3 py-1.5 text-xs"
             >
-                {choices[turn % choices.length]}
+                <Fade id={line}>{line}</Fade>
                 <BubbleTail />
             </p>
             <button
@@ -70,10 +76,49 @@ export function TalkingMascot({ presence, pose }: { presence: Presence; pose: Po
                 aria-label="Sapa mascot"
                 className="w-24 cursor-pointer outline-offset-4 outline-ring focus-visible:outline-2 sm:w-36"
             >
-                <Mascot kind={mascot} pose={pose} />
+                <ChangingMascot kind={mascot} pose={pose} />
             </button>
         </>
     );
+}
+
+/** Crouches with its eyes closed, changes, and stands up again. */
+function ChangingMascot({ kind, pose }: { kind: MascotKind; pose: Pose }) {
+    const frame = useRef<HTMLSpanElement>(null);
+    const [shown, setShown] = useState({ kind, pose });
+    const isChanging = shown.kind !== kind || shown.pose !== pose;
+
+    useEffect(() => {
+        const element = frame.current;
+        if (!element || !isChanging) return;
+
+        const crouch = element.animate([standing, crouching], {
+            duration: prefersReducedMotion() ? 0 : 140,
+            easing: 'steps(3)',
+            fill: 'forwards',
+        });
+
+        crouch.onfinish = () => {
+            flushSync(() => setShown({ kind, pose }));
+            crouch.cancel();
+            if (!prefersReducedMotion()) element.animate([crouching, standing], { duration: 160, easing: 'steps(3)' });
+        };
+
+        return () => {
+            crouch.onfinish = null;
+            crouch.cancel();
+        };
+    }, [kind, pose, isChanging]);
+
+    return (
+        <span ref={frame} className="block origin-bottom">
+            <Mascot kind={shown.kind} pose={shown.pose} isBlinking={isChanging} />
+        </span>
+    );
+}
+
+function prefersReducedMotion() {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function BubbleTail() {
