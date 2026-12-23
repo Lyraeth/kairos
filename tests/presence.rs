@@ -1,3 +1,5 @@
+use app::presence::{CurrentPresence, State};
+use laravel::task;
 use laravel::testing::prelude::*;
 
 fn app_with_token() -> Application {
@@ -202,4 +204,30 @@ async fn invalid_updates_are_rejected(app: Application) {
         .json(json!({ "state": "sleeping" }))
         .await
         .assert_unprocessable();
+}
+
+#[laravel::test(app = app_with_token)]
+async fn viewers_are_told_about_an_update_right_away(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let mut viewer = current.join().unwrap();
+
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({ "state": "online" }))
+        .await
+        .assert_no_content();
+
+    task::timeout(1.seconds(), viewer.next_change()).await.unwrap();
+    assert!(matches!(current.get().state, State::Online));
+}
+
+#[laravel::test]
+async fn the_stream_is_refused_while_every_seat_is_taken(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let mut viewers: Vec<_> = std::iter::from_fn(|| current.join()).collect();
+
+    app.get("/presence/stream").await.assert_status(503);
+
+    viewers.pop();
+    assert!(current.join().is_some());
 }

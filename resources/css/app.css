@@ -35,6 +35,7 @@
 @theme {
     --animate-frame-a: frame-a 1s step-end infinite;
     --animate-frame-b: frame-b 1s step-end infinite;
+    --animate-live: frame-a 2s step-end infinite;
 
     @keyframes frame-a {
         50% {

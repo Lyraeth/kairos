@@ -7,23 +7,38 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import type { Presence } from '@/types/presence';
 
-interface Props {
+interface Snapshot {
     presence: Presence;
     now: string;
+}
+
+interface Props extends Snapshot {
     preview?: boolean;
 }
+
+type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
 const offline: Presence = { state: 'offline', note: null, coding: null, claude: null, music: null, app: null };
 
 const stateLabels = { online: 'Online', away: 'Away', offline: 'Offline' };
 
-const refreshSeconds = 10;
+const connectionLabels: Record<Connection, string> = {
+    connecting: 'Menyambung',
+    live: 'Live',
+    polling: 'Diperbarui tiap 10 detik',
+    lost: 'Koneksi terputus, mencoba lagi',
+};
+
+const refreshMilliseconds = 10_000;
+
+// The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
+const silenceMilliseconds = 25_000;
 
 const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
 
-export default function Show({ presence, now, preview = false }: Props) {
-    const { reachable, fetchedAt } = useRefresh();
-    const current = reachable ? presence : offline;
+export default function Show({ preview = false, ...initial }: Props) {
+    const { presence, now, connection } = usePresence(initial, !preview);
+    const current = connection === 'lost' ? offline : presence;
     const { state, note, coding, claude, music, app } = current;
     const quiet = !coding && !claude && !music && !app;
 
@@ -82,7 +97,7 @@ export default function Show({ presence, now, preview = false }: Props) {
                         )}
                     </Card>
 
-                    <RefreshIndicator key={fetchedAt} reachable={reachable} />
+                    <ConnectionIndicator connection={preview ? 'live' : connection} />
                 </main>
 
                 {preview && <PreviewNav />}
@@ -133,27 +148,14 @@ function Corners() {
     ));
 }
 
-function RefreshIndicator({ reachable }: { reachable: boolean }) {
-    const [seconds, setSeconds] = useState(0);
-
-    useEffect(() => {
-        const startedAt = Date.now();
-        const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-
-        return () => clearInterval(timer);
-    }, []);
-
+function ConnectionIndicator({ connection }: { connection: Connection }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-muted-foreground tabular-nums sm:px-8">
-            <span aria-hidden="true" className="flex gap-0.5">
-                {Array.from({ length: refreshSeconds }, (_, index) => (
-                    <span
-                        key={index}
-                        className={`size-1.5 ${reachable && index < seconds ? 'bg-primary' : 'bg-border'}`}
-                    />
-                ))}
-            </span>
-            {reachable ? `Diperbarui ${ago(seconds)}` : 'Koneksi terputus, mencoba lagi'}
+        <div className="flex items-center gap-2 px-5 py-4 text-xs text-muted-foreground sm:px-8">
+            <span
+                aria-hidden="true"
+                className={`size-1.5 ${connection === 'live' ? 'bg-primary motion-safe:animate-live' : 'bg-border'}`}
+            />
+            {connectionLabels[connection]}
         </div>
     );
 }
@@ -177,29 +179,73 @@ function PreviewNav() {
     );
 }
 
-function useRefresh() {
-    const [reachable, setReachable] = useState(true);
-    const [fetchedAt, setFetchedAt] = useState(0);
-
-    usePoll(refreshSeconds * 1000, {
-        only: ['presence', 'now'],
-        onSuccess: () => {
-            setReachable(true);
-            setFetchedAt(Date.now());
-        },
-    });
+/** Follows the live stream, and polls while the stream is unavailable. */
+function usePresence(initial: Snapshot, enabled: boolean) {
+    const [streamed, setStreamed] = useState<Snapshot | null>(null);
+    const [connection, setConnection] = useState<Connection>('connecting');
+    const [attempt, setAttempt] = useState(0);
+    const isStreaming = connection === 'connecting' || connection === 'live';
 
     useEffect(() => {
-        const markUnreachable = () => {
-            setReachable(false);
+        if (!enabled) return;
+
+        const source = new EventSource('/presence/stream');
+        let retry: ReturnType<typeof setTimeout>;
+
+        const reconnectAfter = (milliseconds: number) => {
+            clearTimeout(retry);
+            retry = setTimeout(() => {
+                setConnection((current) => (current === 'live' ? 'polling' : current));
+                setAttempt((count) => count + 1);
+            }, milliseconds);
+        };
+
+        source.addEventListener('update', (event: MessageEvent<string>) => {
+            setStreamed(JSON.parse(event.data) as Snapshot);
+            setConnection('live');
+            reconnectAfter(silenceMilliseconds);
+        });
+        source.addEventListener('error', () => {
+            setConnection((current) => (current === 'lost' ? current : 'polling'));
+            reconnectAfter(refreshMilliseconds);
+        });
+        reconnectAfter(silenceMilliseconds);
+
+        return () => {
+            clearTimeout(retry);
+            source.close();
+        };
+    }, [enabled, attempt]);
+
+    const { start, stop } = usePoll(
+        refreshMilliseconds,
+        {
+            only: ['presence', 'now'],
+            onSuccess: () => setConnection((current) => (current === 'lost' ? 'polling' : current)),
+        },
+        { autoStart: false },
+    );
+
+    useEffect(() => {
+        if (!enabled || isStreaming) return;
+
+        start();
+        return stop;
+    }, [enabled, isStreaming, start, stop]);
+
+    useEffect(() => {
+        const markLost = () => {
+            setConnection((current) => (current === 'live' ? current : 'lost'));
             return false;
         };
-        const stopListening = [router.on('networkError', markUnreachable), router.on('httpException', markUnreachable)];
+        const stopListening = [router.on('networkError', markLost), router.on('httpException', markLost)];
 
-        return () => stopListening.forEach((stop) => stop());
+        return () => stopListening.forEach((stopEvent) => stopEvent());
     }, []);
 
-    return { reachable, fetchedAt };
+    const isStreamNewer = streamed !== null && Date.parse(streamed.now) >= Date.parse(initial.now);
+
+    return { ...(isStreamNewer ? streamed : initial), connection };
 }
 
 function poseFor({ state, coding, music }: Presence): Pose {
@@ -215,11 +261,6 @@ function headlineFor({ state, coding, claude, music }: Presence) {
         return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
     if (coding) return claude?.activity === 'working' ? 'Lagi ngoding bareng Claude.' : 'Lagi ngoding.';
     return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
-}
-
-function ago(seconds: number) {
-    if (seconds < 1) return 'baru aja';
-    return seconds < 60 ? `${seconds} detik lalu` : `${Math.floor(seconds / 60)} menit lalu`;
 }
 
 function elapsed(since: string, now: string) {

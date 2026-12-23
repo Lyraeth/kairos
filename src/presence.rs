@@ -1,15 +1,42 @@
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::prelude::*;
+use laravel::task;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 const EXPIRES_AFTER_SECONDS: i64 = 90;
+const MAX_VIEWERS: usize = 200;
 
 /// The latest report, kept in memory only so no history is ever stored.
-#[derive(Default)]
 pub struct CurrentPresence {
     latest: Mutex<Option<Report>>,
+    changes: watch::Sender<()>,
+    seats: Arc<Semaphore>,
+}
+
+impl Default for CurrentPresence {
+    fn default() -> Self {
+        Self {
+            latest: Mutex::default(),
+            changes: watch::Sender::new(()),
+            seats: Arc::new(Semaphore::new(MAX_VIEWERS)),
+        }
+    }
+}
+
+/// Someone following the page live, who frees their seat when dropped.
+pub struct Viewer {
+    changes: watch::Receiver<()>,
+    _seat: OwnedSemaphorePermit,
+}
+
+impl Viewer {
+    /// Waits for the next report, or ten seconds so an expired one is noticed too.
+    pub async fn next_change(&mut self) {
+        let _ = task::timeout(10.seconds(), self.changes.changed()).await;
+    }
 }
 
 struct Report {
@@ -23,6 +50,15 @@ impl CurrentPresence {
             presence,
             received_at: laravel::now().timestamp(),
         });
+        self.changes.send_replace(());
+    }
+
+    /// Returns `None` while every seat is taken.
+    pub fn join(&self) -> Option<Viewer> {
+        Some(Viewer {
+            _seat: self.seats.clone().try_acquire_owned().ok()?,
+            changes: self.changes.subscribe(),
+        })
     }
 
     pub fn get(&self) -> Presence {
