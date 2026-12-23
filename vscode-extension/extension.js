@@ -1,7 +1,7 @@
 const { spawn } = require('node:child_process');
 const { existsSync } = require('node:fs');
 const { homedir } = require('node:os');
-const { join } = require('node:path');
+const path = require('node:path');
 const vscode = require('vscode');
 
 let pending;
@@ -50,7 +50,7 @@ function report() {
 }
 
 function agentPath() {
-    const installed = join(homedir(), '.cargo', 'bin', process.platform === 'win32' ? 'kairos.exe' : 'kairos');
+    const installed = path.join(homedir(), '.cargo', 'bin', process.platform === 'win32' ? 'kairos.exe' : 'kairos');
 
     return existsSync(installed) ? installed : 'kairos';
 }
