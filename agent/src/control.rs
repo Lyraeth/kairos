@@ -39,6 +39,8 @@ pub struct Control {
     pub profile: Option<Profile>,
     pub paused: bool,
     pub music_hidden: bool,
+    /// Shows how much of the Claude subscription is used.
+    pub shows_limits: bool,
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,

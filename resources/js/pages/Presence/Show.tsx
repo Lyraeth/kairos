@@ -7,7 +7,7 @@ import { Fade, Reveal } from '@/components/motion';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import type { MascotKind, Presence } from '@/types/presence';
+import type { LimitWindow, MascotKind, Presence } from '@/types/presence';
 
 interface Snapshot {
     presence: Presence;
@@ -25,6 +25,7 @@ const offline: Omit<Presence, 'profile'> = {
     note: null,
     coding: null,
     claude: null,
+    limits: null,
     music: null,
     app: null,
 };
@@ -50,7 +51,7 @@ const mascots: MascotKind[] = ['cat', 'fox', 'duck'];
 export default function Show({ preview = false, ...initial }: Props) {
     const { presence, now, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
-    const { profile, state, note, coding, claude, music, app } = current;
+    const { profile, state, note, coding, claude, limits, music, app } = current;
     const headline = note ?? headlineFor(current);
 
     return (
@@ -102,6 +103,16 @@ export default function Show({ preview = false, ...initial }: Props) {
                                 >
                                     {claude.activity === 'working' ? 'lagi kerja' : 'nunggu jawaban'}
                                     <Detail>{claude.project ?? 'project privat'}</Detail>
+                                </Row>
+                            )}
+                        </Reveal>
+                        <Reveal value={limits}>
+                            {({ five_hour, seven_day }) => (
+                                <Row label="Limit Claude" id="limits">
+                                    <span className="grid gap-3">
+                                        {five_hour && <Limit label="5 jam" window={five_hour} now={now} />}
+                                        {seven_day && <Limit label="Mingguan" window={seven_day} now={now} />}
+                                    </span>
                                 </Row>
                             )}
                         </Reveal>
@@ -182,6 +193,27 @@ function SongProgress({ position, length }: { position: number; length: number }
                 </span>
             </span>
             {clock(position)} / {clock(length)}
+        </span>
+    );
+}
+
+function Limit({ label, window, now }: { label: string; window: LimitWindow; now: string }) {
+    const { used_percentage, resets_at } = window;
+
+    return (
+        <span className="grid gap-1.5">
+            <span className="flex flex-wrap justify-between gap-x-3">
+                <span className="tabular-nums">
+                    {label} {used_percentage}%
+                </span>
+                <span className="text-muted-foreground tabular-nums">reset {remaining(resets_at, now)}</span>
+            </span>
+            <span aria-hidden="true" className="h-0.5 bg-border">
+                <span
+                    className="block h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-1000"
+                    style={{ transform: `scaleX(${used_percentage / 100})` }}
+                />
+            </span>
         </span>
     );
 }
@@ -379,6 +411,15 @@ function elapsed(since: string, now: string) {
 
     if (hours > 0) return `${hours}j ${minutes % 60}m`;
     return minutes > 0 ? `${minutes}m` : 'baru aja';
+}
+
+function remaining(until: string, now: string) {
+    const minutes = Math.floor((Date.parse(until) - Date.parse(now)) / 60_000);
+    const hours = Math.floor(minutes / 60);
+
+    if (minutes < 1) return 'sebentar lagi';
+    if (hours >= 24) return `${Math.floor(hours / 24)}h ${hours % 24}j lagi`;
+    return hours > 0 ? `${hours}j ${minutes % 60}m lagi` : `${minutes}m lagi`;
 }
 
 function clock(seconds: number) {

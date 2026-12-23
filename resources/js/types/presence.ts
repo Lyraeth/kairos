@@ -1,5 +1,10 @@
 export type MascotKind = 'cat' | 'fox' | 'duck';
 
+export interface LimitWindow {
+    used_percentage: number;
+    resets_at: string;
+}
+
 export interface Presence {
     profile: { name: string; mascot: MascotKind };
     state: 'online' | 'away' | 'offline';
@@ -12,6 +17,7 @@ export interface Presence {
         since: string;
     } | null;
     claude: { activity: 'working' | 'waiting'; project: string | null; since: string } | null;
+    limits: { five_hour: LimitWindow | null; seven_day: LimitWindow | null } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;
 }

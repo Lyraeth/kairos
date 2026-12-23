@@ -148,6 +148,37 @@ async fn the_page_shows_the_language_and_editor(app: Application) {
 }
 
 #[laravel::test(app = app_with_token)]
+async fn the_page_shows_claude_limits(app: Application) {
+    let update = |used_percentage: u8| {
+        json!({
+            "state": "online",
+            "limits": {
+                "five_hour": { "used_percentage": used_percentage, "resets_at": "2026-12-23T04:44:36Z" },
+                "seven_day": null,
+            },
+        })
+    };
+
+    app.put("/api/presence")
+        .token("test-token")
+        .json(update(23))
+        .await
+        .assert_no_content();
+    app.put("/api/presence")
+        .token("test-token")
+        .json(update(101))
+        .await
+        .assert_unprocessable();
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("presence.limits.five_hour.used_percentage", 23)
+        .equals("presence.limits.five_hour.resets_at", "2026-12-23T04:44:36Z")
+        .equals("presence.limits.seven_day", json!(null));
+}
+
+#[laravel::test(app = app_with_token)]
 async fn presence_expires_ninety_seconds_after_the_last_update(app: Application) {
     app.freeze_time();
     app.put("/api/presence")

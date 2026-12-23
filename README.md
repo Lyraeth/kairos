@@ -68,6 +68,7 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos mascot fox` | Change the mascot: `cat`, `fox`, or `duck` |
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
+| `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page; hidden at first |
 | `kairos status` | Show whether the agent and server are up, and every setting |
 | `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
@@ -77,6 +78,12 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos preview` | Print exactly what is being sent |
 
 To show Claude Code activity, run `kairos hook` from the `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd` hooks in `~/.claude/settings.json`. It keeps only the session's folder, state, and times on this computer, never prompts or file names.
+
+To record Claude's 5-hour and weekly limits, pass the status line's input to `kairos limits record` at the start of the `statusLine` command in `~/.claude/settings.json`. It prints nothing, and keeps only the percentages and reset times:
+
+```shell
+input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line
+```
 
 To show the focused app, install the GNOME extension, then log out and back in:
 

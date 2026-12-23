@@ -8,6 +8,7 @@ use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
 use crate::editor::{self, EditorContext, EditorUse};
+use crate::limits::{self, Limits};
 use crate::profile::Profile;
 use crate::sensors::{self, Music};
 
@@ -22,6 +23,7 @@ pub struct Report {
     note: Option<String>,
     coding: Option<Coding>,
     claude: Option<Claude>,
+    limits: Option<Limits>,
     music: Option<Music>,
     app: Option<ActiveApp>,
 }
@@ -64,6 +66,7 @@ impl Report {
             note: None,
             coding: None,
             claude: None,
+            limits: None,
             music: None,
             app: None,
         }
@@ -81,6 +84,7 @@ impl Report {
         let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
 
         let mut report = Self::assemble(control, &claude::sessions(), music, is_idle);
+        report.add_limits(control, limits::current());
 
         if !is_idle {
             report.add_app(control);
@@ -94,6 +98,10 @@ impl Report {
         if let (Some(music), Some(earlier)) = (&mut self.music, &earlier.music) {
             music.steady(earlier);
         }
+    }
+
+    fn add_limits(&mut self, control: &Control, limits: Option<Limits>) {
+        self.limits = limits.filter(|_| control.shows_limits);
     }
 
     fn add_app(&mut self, control: &Control) {
@@ -185,6 +193,7 @@ impl Report {
                 project: control.project_name(&session.project).map(Into::into),
                 since: session.since,
             }),
+            limits: None,
             music,
             app: None,
         }
@@ -209,6 +218,7 @@ impl Coding {
 mod tests {
     use super::*;
     use crate::control::Note;
+    use crate::limits::Window;
     use crate::profile::Mascot;
 
     #[test]
@@ -248,6 +258,26 @@ mod tests {
 
         assert!(!serde_json::to_string(&report).unwrap().contains("client-x"));
         assert!(report.coding.is_some());
+    }
+
+    #[test]
+    fn limits_stay_private_until_switched_on() {
+        let limits = Some(Limits {
+            five_hour: Some(Window {
+                used_percentage: 23,
+                resets_at: Timestamp::UNIX_EPOCH,
+            }),
+            seven_day: None,
+        });
+        let mut control = Control::default();
+        let mut report = Report::assemble(&control, &[], None, false);
+
+        report.add_limits(&control, limits);
+        assert_eq!(report.limits, None);
+
+        control.shows_limits = true;
+        report.add_limits(&control, limits);
+        assert_eq!(report.limits, limits);
     }
 
     fn editing(folder: &str) -> Report {

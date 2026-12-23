@@ -129,6 +129,8 @@ pub struct Presence {
     pub note: Option<String>,
     pub coding: Option<Coding>,
     pub claude: Option<Claude>,
+    /// Only sent when the owner switched it on.
+    pub limits: Option<Limits>,
     pub music: Option<Music>,
     pub app: Option<ActiveApp>,
 }
@@ -197,6 +199,22 @@ pub enum ClaudeActivity {
     Waiting,
 }
 
+/// How much of the Claude subscription is used.
+#[laravel::input]
+#[derive(Clone, Serialize)]
+pub struct Limits {
+    pub five_hour: Option<LimitWindow>,
+    pub seven_day: Option<LimitWindow>,
+}
+
+#[laravel::input]
+#[derive(Clone, Serialize)]
+pub struct LimitWindow {
+    #[validate(max_value(100))]
+    pub used_percentage: u8,
+    pub resets_at: Timestamp,
+}
+
 #[laravel::input]
 #[derive(Clone, Serialize)]
 pub struct Music {
@@ -255,6 +273,7 @@ impl Presence {
             Scenario::Claude => Self {
                 coding: Some(coding(Some("kairos"), 80)),
                 claude: Some(claude(ClaudeActivity::Working, Some("kairos"), 4)),
+                limits: Some(limits()),
                 music: Some(music()),
                 app: Some(app("Terminal", 26)),
                 ..Self::quiet(State::Online)
@@ -298,6 +317,7 @@ impl Presence {
             note: None,
             coding: None,
             claude: None,
+            limits: None,
             music: None,
             app: None,
         }
@@ -319,6 +339,19 @@ fn claude(activity: ClaudeActivity, project: Option<&str>, minutes: i64) -> Clau
         activity,
         project: project.map(Into::into),
         since: minutes_ago(minutes),
+    }
+}
+
+fn limits() -> Limits {
+    Limits {
+        five_hour: Some(LimitWindow {
+            used_percentage: 23,
+            resets_at: minutes_ago(-130),
+        }),
+        seven_day: Some(LimitWindow {
+            used_percentage: 64,
+            resets_at: minutes_ago(-4500),
+        }),
     }
 }
 

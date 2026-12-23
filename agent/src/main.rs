@@ -2,6 +2,7 @@ mod claude;
 mod config;
 mod control;
 mod editor;
+mod limits;
 mod profile;
 mod report;
 mod sensors;
@@ -52,6 +53,8 @@ enum Command {
     Resume,
     /// Tampilkan atau sembunyikan musik
     Music { visibility: Visibility },
+    /// Tampilkan atau sembunyikan limit Claude
+    Limits { action: LimitsAction },
     /// Lihat kondisi agent dan pengaturan, atau pasang pesan status
     Status {
         message: Option<String>,
@@ -126,6 +129,15 @@ enum Visibility {
     Off,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum LimitsAction {
+    On,
+    Off,
+    /// Terima data statusline Claude Code
+    #[value(hide = true)]
+    Record,
+}
+
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Init => init(),
@@ -157,6 +169,15 @@ fn main() -> Result<()> {
         Command::Pause => change(|control| control.paused = true),
         Command::Resume => change(|control| control.paused = false),
         Command::Music { visibility } => change(|control| control.music_hidden = visibility == Visibility::Off),
+        Command::Limits { action } => match action {
+            LimitsAction::On => change(|control| control.shows_limits = true),
+            LimitsAction::Off => change(|control| control.shows_limits = false),
+            LimitsAction::Record => {
+                // The status line must never notice a problem here...
+                let _ = limits::record();
+                Ok(())
+            }
+        },
         Command::Status {
             message: None,
             clear: false,

@@ -2,10 +2,12 @@ use std::fs::{self, File, TryLockError};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
+use jiff::Timestamp;
 
 use crate::claude::{self, Activity};
 use crate::config::{self, Config};
 use crate::control::Control;
+use crate::limits::{self, Limits, Window};
 use crate::report::Report;
 use crate::sensors;
 
@@ -141,6 +143,14 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             format!("{activity} di {project}")
         }),
     );
+    row(
+        "Limit",
+        &match limits::current() {
+            None => "belum ada data dari statusline Claude Code".into(),
+            Some(limits) if control.shows_limits => describe_limits(&limits),
+            Some(limits) => format!("{} (privat, tidak dikirim)", describe_limits(&limits)),
+        },
+    );
     row("Pesan", note.as_deref().unwrap_or("tidak ada"));
     row("Tampil", visible_state(running, control, config));
 
@@ -175,13 +185,28 @@ fn server_is_up(config: &Config) -> bool {
         .is_ok()
 }
 
+fn describe_limits(limits: &Limits) -> String {
+    let describe_window = |name: &str, window: Window| {
+        let left = Duration::try_from(window.resets_at.duration_since(Timestamp::now())).unwrap_or_default();
+
+        format!("{name} {}%, reset {} lagi", window.used_percentage, describe(left))
+    };
+
+    [("5 jam", limits.five_hour), ("mingguan", limits.seven_day)]
+        .into_iter()
+        .filter_map(|(name, window)| Some(describe_window(name, window?)))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 fn describe(duration: Duration) -> String {
     let seconds = duration.as_secs();
 
     match (seconds / 3600, seconds / 60 % 60) {
         (0, 0) => format!("{seconds} detik"),
         (0, minutes) => format!("{minutes} menit"),
-        (hours, minutes) => format!("{hours} jam {minutes} menit"),
+        (hours @ 0..24, minutes) => format!("{hours} jam {minutes} menit"),
+        (hours, _) => format!("{} hari {} jam", hours / 24, hours % 24),
     }
 }
 
@@ -202,5 +227,6 @@ mod tests {
         assert_eq!(describe(Duration::from_secs(12)), "12 detik");
         assert_eq!(describe(Duration::from_secs(150)), "2 menit");
         assert_eq!(describe(Duration::from_secs(5400)), "1 jam 30 menit");
+        assert_eq!(describe(Duration::from_secs(183_600)), "2 hari 3 jam");
     }
 }
