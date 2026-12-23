@@ -55,6 +55,32 @@ jobs:
             - name: Test
               run: cargo test
 
+    agent:
+        name: Agent
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: agent
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt, clippy
+
+            - name: Check formatting
+              run: cargo fmt --check
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: agent
+
+            - name: Lint
+              run: cargo clippy --all-targets -- -D warnings
+
+            - name: Test
+              run: cargo test
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest

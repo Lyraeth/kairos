@@ -1,0 +1,173 @@
+use std::fs::{self, File, TryLockError};
+use std::time::{Duration, SystemTime};
+
+use anyhow::{Context, Result, bail};
+
+use crate::config::{self, Config};
+use crate::control::Control;
+use crate::report::Report;
+use crate::sensors;
+
+/// How long the server keeps showing a report without hearing from the agent again.
+const EXPIRES_AFTER: Duration = Duration::from_secs(90);
+
+/// Held while the agent runs. The system releases the lock even if the agent crashes.
+pub struct RunningAgent {
+    _lock: File,
+}
+
+impl RunningAgent {
+    pub fn claim() -> Result<Self> {
+        let lock = lock_file()?;
+
+        match lock.try_lock() {
+            Ok(()) => Ok(Self { _lock: lock }),
+            Err(TryLockError::WouldBlock) => bail!("agent sudah jalan di tempat lain"),
+            Err(TryLockError::Error(error)) => Err(error).context("tidak bisa mengunci agent.lock"),
+        }
+    }
+
+    pub fn exists() -> Result<bool> {
+        Ok(matches!(lock_file()?.try_lock_shared(), Err(TryLockError::WouldBlock)))
+    }
+}
+
+/// The last time the server accepted a report from the running agent.
+pub struct Delivery;
+
+impl Delivery {
+    pub fn record() -> Result<()> {
+        config::private_file()
+            .create(true)
+            .truncate(true)
+            .open(config::directory()?.join("last-sent"))
+            .context("tidak bisa mencatat waktu kirim")?;
+
+        Ok(())
+    }
+
+    fn age() -> Option<Duration> {
+        let modified = fs::metadata(config::directory().ok()?.join("last-sent"))
+            .ok()?
+            .modified()
+            .ok()?;
+
+        SystemTime::now().duration_since(modified).ok()
+    }
+}
+
+pub fn print(control: &Control, config: &Config) -> Result<()> {
+    let running = RunningAgent::exists()?;
+    let now = SystemTime::now();
+    let note = control.note.as_ref().and_then(|note| {
+        let text = note.text_at(now)?;
+
+        Some(match note.remaining_at(now) {
+            Some(left) => format!("{text} (hilang dalam {})", describe(left)),
+            None => text.to_string(),
+        })
+    });
+
+    row(
+        "Agent",
+        if running {
+            "jalan"
+        } else {
+            "mati, jalankan `kairos start`"
+        },
+    );
+    row(
+        "Server",
+        if server_is_up(config) {
+            "terhubung"
+        } else {
+            "tidak bisa dihubungi"
+        },
+    );
+    row(
+        "Terkirim",
+        &Delivery::age().map_or("belum pernah".into(), |age| format!("{} lalu", describe(age))),
+    );
+    row(
+        "Pause",
+        if control.paused {
+            "ya, halaman tampil offline"
+        } else {
+            "tidak"
+        },
+    );
+    row(
+        "Musik",
+        if control.music_hidden {
+            "disembunyikan"
+        } else {
+            "ditampilkan"
+        },
+    );
+    row(
+        "Diputar",
+        &sensors::music().map_or("tidak ada".into(), |music| music.to_string()),
+    );
+    row("Pesan", note.as_deref().unwrap_or("tidak ada"));
+    row("Tampil", visible_state(running, control, config));
+
+    Ok(())
+}
+
+fn visible_state(running: bool, control: &Control, config: &Config) -> &'static str {
+    if !running || control.paused {
+        return "offline";
+    }
+
+    if Delivery::age().is_none_or(|age| age >= EXPIRES_AFTER) {
+        return "offline, kiriman terakhir gagal (cek token dan server)";
+    }
+
+    Report::collect(control, config).describe_state()
+}
+
+fn row(label: &str, value: &str) {
+    println!("{label:<10}{value}");
+}
+
+fn server_is_up(config: &Config) -> bool {
+    let client: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .build()
+        .into();
+
+    client
+        .get(format!("{}/up", config.server.trim_end_matches('/')))
+        .call()
+        .is_ok()
+}
+
+fn describe(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+
+    match (seconds / 3600, seconds / 60 % 60) {
+        (0, 0) => format!("{seconds} detik"),
+        (0, minutes) => format!("{minutes} menit"),
+        (hours, minutes) => format!("{hours} jam {minutes} menit"),
+    }
+}
+
+fn lock_file() -> Result<File> {
+    config::private_file()
+        .read(true)
+        .create(true)
+        .open(config::directory()?.join("agent.lock"))
+        .context("tidak bisa membuka agent.lock")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn durations_read_naturally() {
+        assert_eq!(describe(Duration::from_secs(12)), "12 detik");
+        assert_eq!(describe(Duration::from_secs(150)), "2 menit");
+        assert_eq!(describe(Duration::from_secs(5400)), "1 jam 30 menit");
+    }
+}

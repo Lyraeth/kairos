@@ -1,0 +1,76 @@
+use std::env;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub server: String,
+    pub token: String,
+    pub away_after_minutes: u64,
+}
+
+impl Config {
+    pub fn load() -> Result<Self> {
+        let path = path()?;
+        let contents = fs::read_to_string(&path)
+            .with_context(|| format!("tidak bisa membaca {}, jalankan `kairos init` dulu", path.display()))?;
+
+        toml::from_str(&contents).with_context(|| format!("{} tidak valid", path.display()))
+    }
+
+    pub fn create() -> Result<PathBuf> {
+        let path = path()?;
+        let config = Self {
+            server: "http://127.0.0.1:8000".into(),
+            token: random_token()?,
+            away_after_minutes: 5,
+        };
+
+        fs::create_dir_all(directory()?)?;
+        private_file()
+            .create_new(true)
+            .open(&path)
+            .with_context(|| format!("tidak bisa membuat {}", path.display()))?
+            .write_all(toml::to_string(&config)?.as_bytes())?;
+
+        Ok(path)
+    }
+}
+
+pub fn directory() -> Result<PathBuf> {
+    let base = if cfg!(windows) {
+        env::var_os("APPDATA").map(PathBuf::from)
+    } else {
+        env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+    };
+
+    Ok(base.context("folder konfigurasi tidak ditemukan")?.join("kairos"))
+}
+
+/// Options for a file only its owner can read.
+pub fn private_file() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+
+    options
+}
+
+fn path() -> Result<PathBuf> {
+    Ok(directory()?.join("config.toml"))
+}
+
+fn random_token() -> Result<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).context("tidak bisa membuat token acak")?;
+
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}

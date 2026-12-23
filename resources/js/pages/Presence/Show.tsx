@@ -16,10 +16,12 @@ const offline: Presence = { state: 'offline', note: null, coding: null, claude: 
 
 const stateLabels = { online: 'Online', away: 'Away', offline: 'Offline' };
 
+const refreshSeconds = 10;
+
 const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
 
 export default function Show({ presence, now, preview = false }: Props) {
-    const reachable = useReachable();
+    const { reachable, fetchedAt } = useRefresh();
     const current = reachable ? presence : offline;
     const { state, note, coding, claude, music, app } = current;
     const quiet = !coding && !claude && !music && !app;
@@ -67,7 +69,7 @@ export default function Show({ presence, now, preview = false }: Props) {
                                 {music && (
                                     <Row label="Musik">
                                         {music.title}
-                                        <Detail>{music.artist}</Detail>
+                                        {music.artist && <Detail>{music.artist}</Detail>}
                                     </Row>
                                 )}
                                 {app && (
@@ -78,6 +80,8 @@ export default function Show({ presence, now, preview = false }: Props) {
                             </dl>
                         )}
                     </Card>
+
+                    <RefreshIndicator key={fetchedAt} reachable={reachable} />
                 </main>
 
                 {preview && <PreviewNav />}
@@ -112,6 +116,31 @@ function Corners() {
     ));
 }
 
+function RefreshIndicator({ reachable }: { reachable: boolean }) {
+    const [seconds, setSeconds] = useState(0);
+
+    useEffect(() => {
+        const startedAt = Date.now();
+        const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+
+        return () => clearInterval(timer);
+    }, []);
+
+    return (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-muted-foreground tabular-nums sm:px-8">
+            <span aria-hidden="true" className="flex gap-0.5">
+                {Array.from({ length: refreshSeconds }, (_, index) => (
+                    <span
+                        key={index}
+                        className={`size-1.5 ${reachable && index < seconds ? 'bg-primary' : 'bg-border'}`}
+                    />
+                ))}
+            </span>
+            {reachable ? `Diperbarui ${ago(seconds)}` : 'Koneksi terputus, mencoba lagi'}
+        </div>
+    );
+}
+
 function PreviewNav() {
     return (
         <nav
@@ -131,10 +160,17 @@ function PreviewNav() {
     );
 }
 
-function useReachable() {
+function useRefresh() {
     const [reachable, setReachable] = useState(true);
+    const [fetchedAt, setFetchedAt] = useState(0);
 
-    usePoll(10_000, { only: ['presence', 'now'], onSuccess: () => setReachable(true) });
+    usePoll(refreshSeconds * 1000, {
+        only: ['presence', 'now'],
+        onSuccess: () => {
+            setReachable(true);
+            setFetchedAt(Date.now());
+        },
+    });
 
     useEffect(() => {
         const markUnreachable = () => {
@@ -146,7 +182,7 @@ function useReachable() {
         return () => stopListening.forEach((stop) => stop());
     }, []);
 
-    return reachable;
+    return { reachable, fetchedAt };
 }
 
 function poseFor({ state, coding, music }: Presence): Pose {
@@ -162,6 +198,11 @@ function headlineFor({ state, coding, claude, music }: Presence) {
         return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
     if (coding) return claude?.activity === 'working' ? 'Lagi ngoding bareng Claude.' : 'Lagi ngoding.';
     return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
+}
+
+function ago(seconds: number) {
+    if (seconds < 1) return 'baru aja';
+    return seconds < 60 ? `${seconds} detik lalu` : `${Math.floor(seconds / 60)} menit lalu`;
 }
 
 function elapsed(since: string, now: string) {

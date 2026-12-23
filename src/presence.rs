@@ -1,9 +1,53 @@
+use std::sync::{Mutex, PoisonError};
+
+use laravel::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize)]
+const EXPIRES_AFTER_SECONDS: i64 = 90;
+
+/// The latest report, kept in memory only so no history is ever stored.
+#[derive(Default)]
+pub struct CurrentPresence {
+    latest: Mutex<Option<Report>>,
+}
+
+struct Report {
+    presence: Presence,
+    received_at: Timestamp,
+}
+
+impl CurrentPresence {
+    pub fn update(&self, presence: Presence) {
+        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(Report {
+            presence,
+            received_at: laravel::now().timestamp(),
+        });
+    }
+
+    pub fn get(&self) -> Presence {
+        let mut latest = self.latest.lock().unwrap_or_else(PoisonError::into_inner);
+
+        latest.take_if(|report| report.has_expired() || matches!(report.presence.state, State::Offline));
+
+        latest
+            .as_ref()
+            .map_or_else(Presence::offline, |report| report.presence.clone())
+    }
+}
+
+impl Report {
+    fn has_expired(&self) -> bool {
+        self.received_at.plus(EXPIRES_AFTER_SECONDS.seconds()).is_past()
+    }
+}
+
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Clone, Serialize)]
 pub struct Presence {
     pub state: State,
+    #[validate(max_length(140))]
     pub note: Option<String>,
     pub coding: Option<Coding>,
     pub claude: Option<Claude>,
@@ -11,7 +55,7 @@ pub struct Presence {
     pub app: Option<ActiveApp>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
     Online,
@@ -20,35 +64,44 @@ pub enum State {
 }
 
 /// `project` is `None` when the project is not on the owner's allow list.
-#[derive(Serialize)]
+#[laravel::input]
+#[derive(Clone, Serialize)]
 pub struct Coding {
+    #[validate(max_length(100))]
     pub project: Option<String>,
     pub since: Timestamp,
 }
 
 /// `project` is `None` when the project is not on the owner's allow list.
-#[derive(Serialize)]
+#[laravel::input]
+#[derive(Clone, Serialize)]
 pub struct Claude {
     pub activity: ClaudeActivity,
+    #[validate(max_length(100))]
     pub project: Option<String>,
     pub since: Timestamp,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum ClaudeActivity {
     Working,
     Waiting,
 }
 
-#[derive(Serialize)]
+#[laravel::input]
+#[derive(Clone, Serialize)]
 pub struct Music {
+    #[validate(required, max_length(300))]
     pub title: String,
-    pub artist: String,
+    #[validate(max_length(300))]
+    pub artist: Option<String>,
 }
 
-#[derive(Serialize)]
+#[laravel::input]
+#[derive(Clone, Serialize)]
 pub struct ActiveApp {
+    #[validate(required, max_length(100))]
     pub name: String,
     pub since: Timestamp,
 }
@@ -99,7 +152,7 @@ impl Presence {
                 music: Some(Music {
                     title: "lofi hip hop radio 📚 beats to relax/study to, all night long without a single break"
                         .into(),
-                    artist: "Lofi Girl".into(),
+                    artist: Some("Lofi Girl".into()),
                 }),
                 app: Some(app("Chrome", 38)),
                 ..Self::quiet(State::Online)
@@ -142,7 +195,7 @@ fn claude(activity: ClaudeActivity, project: Option<&str>, minutes: i64) -> Clau
 fn music() -> Music {
     Music {
         title: "Resonance".into(),
-        artist: "HOME".into(),
+        artist: Some("HOME".into()),
     }
 }
 

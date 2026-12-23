@@ -36,3 +36,24 @@ Please review [our security policy](https://github.com/laravel/rust/security/pol
 ## License
 
 Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Desktop agent
+
+The agent in `agent/` reads what this computer is doing and sends it to the public page.
+
+```shell
+cargo install --path agent
+kairos init     # creates ~/.config/kairos/config.toml with a random token
+```
+
+Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agent with `kairos start`. It runs in the background and starts again at every login.
+
+| Command | Does |
+| --- | --- |
+| `kairos start` / `kairos stop` | Run the agent in the background, or stop it and its autostart |
+| `kairos run` | Run the agent in this terminal instead |
+| `kairos pause` / `kairos resume` | Appear offline and share nothing, or start sharing again |
+| `kairos music off` / `kairos music on` | Hide or show music |
+| `kairos status` | Show whether the agent and server are up, and every setting |
+| `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
+| `kairos preview` | Print exactly what is being sent |
