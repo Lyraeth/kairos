@@ -26,6 +26,7 @@ export interface Text {
     tokensWritten: (count: number) => string;
     tokensProcessed: (count: number) => string;
     headline: (presence: Presence) => string;
+    errorMessage: (status: number) => string;
     madeWith: string;
     chooseLanguage: string;
     greetMascot: string;
@@ -74,6 +75,14 @@ const id: Text = {
 
         if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
         return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
+    },
+    errorMessage: (status) => {
+        if (status === 401 || status === 403) return 'Kamu nggak punya akses ke sini.';
+        if (status === 404) return 'Halamannya nggak ketemu.';
+        if (status === 419) return 'Halamannya kedaluwarsa, coba muat ulang.';
+        if (status === 429) return 'Kebanyakan permintaan, coba lagi sebentar lagi.';
+        if (status === 503) return 'Lagi nggak bisa diakses, coba lagi nanti.';
+        return status >= 500 ? 'Ada yang rusak di server.' : 'Permintaannya nggak bisa diproses.';
     },
     madeWith: 'dibuat dengan kairos',
     chooseLanguage: 'Pilih bahasa',
@@ -131,6 +140,14 @@ const en: Text = {
 
         if (activity) return `${activity}${music ? ' while listening to music' : ''}.`;
         return music ? 'Listening to music.' : 'At the laptop.';
+    },
+    errorMessage: (status) => {
+        if (status === 401 || status === 403) return "You don't have access to this page.";
+        if (status === 404) return 'Page not found.';
+        if (status === 419) return 'This page has expired, try reloading it.';
+        if (status === 429) return 'Too many requests, try again in a moment.';
+        if (status === 503) return 'Unavailable right now, try again later.';
+        return status >= 500 ? 'Something broke on the server.' : "This request couldn't be processed.";
     },
     madeWith: 'made with kairos',
     chooseLanguage: 'Choose a language',
