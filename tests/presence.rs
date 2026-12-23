@@ -21,6 +21,53 @@ fn local_app() -> Application {
         .create()
 }
 
+fn production_app() -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("CACHE_STORE", "memory"),
+            ("INERTIA_SSR", "false"),
+            ("SESSION_DRIVER", "memory"),
+            ("APP_URL", "https://status.example.com"),
+            ("KAIROS_TOKEN", "test-token"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = production_app)]
+async fn the_page_answers_on_its_domain_and_this_computer(app: Application) {
+    for host in [
+        "https://status.example.com",
+        "http://localhost:8001",
+        "http://127.0.0.1:8001",
+    ] {
+        app.get(format!("{host}/")).await.assert_ok();
+    }
+
+    app.get("http://other.example.com/").await.assert_bad_request();
+}
+
+#[laravel::test(app = production_app)]
+async fn updates_are_only_accepted_from_this_computer(app: Application) {
+    let update = json!({ "state": "online" });
+
+    for forwarded in ["", "127.0.0.1"] {
+        app.put("https://status.example.com/api/presence")
+            .header("x-forwarded-host", forwarded)
+            .token("test-token")
+            .json(update.clone())
+            .await
+            .assert_not_found();
+    }
+
+    app.put("http://127.0.0.1:8001/api/presence")
+        .token("test-token")
+        .json(update)
+        .await
+        .assert_no_content();
+}
+
 #[laravel::test]
 async fn the_public_page_is_offline_without_an_agent(app: Application) {
     app.get("/")

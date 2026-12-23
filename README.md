@@ -43,7 +43,7 @@ Laravel for Rust is open-sourced software licensed under the [MIT license](https
 deploy/install.sh   # run it again to deploy a new version
 ```
 
-This builds the server, copies it to `~/.local/share/kairos-server`, and runs it as the `kairos-server` systemd user service on `127.0.0.1:8001`. Its settings are in the `.env` there, separate from the development `.env`. The page needs no database, and the development server can keep running on port 8000.
+This builds the server, copies it to `~/.local/share/kairos-server`, and runs it as the `kairos-server` systemd user service on `127.0.0.1:8001`. Its settings are in the `.env` there, separate from the development `.env`. It answers on the `APP_URL` domain, `localhost`, and `127.0.0.1`, but `/api` only on the last two, so the Cloudflare Tunnel never exposes it. The page needs no database, and the development server can keep running on port 8000.
 
 The agent sends to one server at a time: set `server` in `~/.config/kairos/config.toml`, then restart it with `kairos stop` and `kairos start`. Read the server's log with `journalctl --user -u kairos-server`. The service starts at boot only if lingering is on (`loginctl enable-linger`); otherwise it starts at login.
 
