@@ -1,9 +1,15 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::presence::{Presence, Scenario};
+use crate::presence::{Mascot, Presence, Scenario};
 
-pub async fn show(Params(scenario): Params<Scenario>) -> laravel::Result<Page> {
+#[laravel::query]
+pub struct Appearance {
+    #[default = Mascot::Cat]
+    mascot: Mascot,
+}
+
+pub async fn show(Params(scenario): Params<Scenario>, Query(appearance): Query<Appearance>) -> laravel::Result<Page> {
     if !laravel::config().app.env.is_local() {
         return Err(laravel::abort(404));
     }
@@ -11,7 +17,7 @@ pub async fn show(Params(scenario): Params<Scenario>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Presence/Show",
         props! {
-            presence => Presence::sample(scenario),
+            presence => Presence::sample(scenario, appearance.mascot),
             now => laravel::now().timestamp(),
             preview => true,
         },

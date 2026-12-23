@@ -8,6 +8,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::profile::Profile;
 use crate::sensors::FocusedApp;
 
 const NOTE_LIMIT: usize = 140;
@@ -34,6 +35,8 @@ const EDITORS: [&str; 14] = [
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Control {
+    /// Unset until the owner chooses one, and the server then keeps its own.
+    pub profile: Option<Profile>,
     pub paused: bool,
     pub music_hidden: bool,
     pub note: Option<Note>,

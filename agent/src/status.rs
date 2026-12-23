@@ -70,6 +70,15 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
     });
 
     row(
+        "Profil",
+        &control
+            .profile
+            .as_ref()
+            .map_or("belum diatur, jalankan `kairos init`".into(), |profile| {
+                format!("{} ({})", profile.name, profile.mascot.id())
+            }),
+    );
+    row(
         "Agent",
         if running {
             "jalan"

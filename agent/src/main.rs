@@ -2,6 +2,7 @@ mod claude;
 mod config;
 mod control;
 mod editor;
+mod profile;
 mod report;
 mod sensors;
 mod service;
@@ -10,13 +11,14 @@ mod status;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use std::{env, fs, thread};
+use std::{env, fs, io, thread};
 
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand, ValueEnum};
 
 use crate::config::Config;
 use crate::control::{Control, Note};
+use crate::profile::{Mascot, Profile};
 use crate::report::Report;
 use crate::status::{Delivery, RunningAgent};
 
@@ -32,8 +34,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Buat file konfigurasi dengan token acak
+    /// Atur nama dan mascot, dan buat konfigurasi kalau belum ada
     Init,
+    /// Lihat atau ganti nama yang tampil
+    Name { name: Option<String> },
+    /// Lihat atau ganti mascot
+    Mascot { mascot: Option<Mascot> },
     /// Jalankan agent di latar belakang, juga otomatis tiap login
     Start,
     /// Hentikan agent dan matikan jalan otomatis
@@ -122,11 +128,25 @@ enum Visibility {
 
 fn main() -> Result<()> {
     match Cli::parse().command {
-        Command::Init => {
-            let path = Config::create()?;
-            println!("Konfigurasi dibuat di {}", path.display());
-            println!("Salin token di dalamnya ke KAIROS_TOKEN pada .env server.");
+        Command::Init => init(),
+        Command::Name { name: None } => {
+            println!("{}", Control::load()?.profile.unwrap_or_default().name);
             Ok(())
+        }
+        Command::Name { name: Some(name) } => {
+            let mut profile = Control::load()?.profile.unwrap_or_default();
+            profile.rename(&name)?;
+            change(|control| control.profile = Some(profile))
+        }
+        Command::Mascot { mascot: None } => {
+            let current = Control::load()?.profile.unwrap_or_default().mascot;
+            for mascot in Mascot::value_variants() {
+                println!("{} {}", if *mascot == current { "*" } else { " " }, mascot.id());
+            }
+            Ok(())
+        }
+        Command::Mascot { mascot: Some(mascot) } => {
+            change(|control| control.profile.get_or_insert_default().mascot = mascot)
         }
         Command::Start => {
             Config::load()?;
@@ -162,6 +182,29 @@ fn main() -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn init() -> Result<()> {
+    let is_configured = Config::exists()?;
+    if is_configured {
+        Config::load()?;
+    }
+
+    let current = Control::load()?.profile.unwrap_or_default();
+    let profile = Profile::ask(current, &mut io::stdin().lock(), &mut io::stdout())?;
+
+    if is_configured {
+        return change(|control| control.profile = Some(profile));
+    }
+
+    let path = Config::create()?;
+    let mut control = Control::load()?;
+    control.profile = Some(profile);
+    control.save()?;
+
+    println!("Konfigurasi dibuat di {}", path.display());
+    println!("Salin token di dalamnya ke KAIROS_TOKEN pada .env server.");
+    Ok(())
 }
 
 fn project(action: ProjectAction) -> Result<()> {

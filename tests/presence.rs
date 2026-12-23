@@ -1,4 +1,5 @@
-use app::presence::{CurrentPresence, State};
+use app::presence::{CurrentPresence, Mascot, State};
+use laravel::storage;
 use laravel::task;
 use laravel::testing::prelude::*;
 
@@ -169,6 +170,52 @@ async fn going_offline_removes_every_detail(app: Application) {
         .assert_inertia()
         .equals("presence.state", "offline")
         .equals("presence.note", json!(null));
+}
+
+#[laravel::test(app = app_with_token)]
+async fn the_profile_stays_while_offline_and_after_a_restart(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("presence.profile", json!({ "name": "kairos", "mascot": "cat" }));
+
+    for update in [
+        json!({ "state": "online", "profile": { "name": "Budi", "mascot": "fox" } }),
+        json!({ "state": "offline" }),
+    ] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(update)
+            .await
+            .assert_no_content();
+    }
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("presence.state", "offline")
+        .equals("presence.profile", json!({ "name": "Budi", "mascot": "fox" }));
+
+    let restarted = CurrentPresence::restore().await.get().profile.unwrap();
+    assert_eq!(restarted.name, "Budi");
+    assert_eq!(restarted.mascot, Mascot::Fox);
+}
+
+#[laravel::test(app = app_with_token)]
+async fn invalid_profiles_are_rejected(app: Application) {
+    for profile in [
+        json!({ "name": "", "mascot": "cat" }),
+        json!({ "name": "a".repeat(31), "mascot": "cat" }),
+        json!({ "name": "Budi", "mascot": "dragon" }),
+    ] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(json!({ "state": "online", "profile": profile }))
+            .await
+            .assert_unprocessable();
+    }
 }
 
 #[laravel::test(app = app_with_token)]

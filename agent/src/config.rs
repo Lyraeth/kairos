@@ -23,6 +23,10 @@ impl Config {
         toml::from_str(&contents).with_context(|| format!("{} tidak valid", path.display()))
     }
 
+    pub fn exists() -> Result<bool> {
+        Ok(path()?.exists())
+    }
+
     pub fn create() -> Result<PathBuf> {
         let path = path()?;
         let config = Self {

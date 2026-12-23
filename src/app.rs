@@ -16,7 +16,7 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<model::Users<User>>();
         })
         .with_services(|app| {
-            app.instance(CurrentPresence::default());
+            app.singleton(async |_| Ok(CurrentPresence::restore().await));
         })
         .with_routing(|routing, _| {
             routing

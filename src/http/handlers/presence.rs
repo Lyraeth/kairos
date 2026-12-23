@@ -11,8 +11,8 @@ pub async fn show(current: Inject<CurrentPresence>) -> Page {
     )
 }
 
-pub async fn update(current: Inject<CurrentPresence>, Valid(presence): Valid<Presence>) -> StatusCode {
-    current.update(presence);
+pub async fn update(current: Inject<CurrentPresence>, Valid(presence): Valid<Presence>) -> laravel::Result<StatusCode> {
+    current.update(presence).await?;
 
-    StatusCode::NO_CONTENT
+    Ok(StatusCode::NO_CONTENT)
 }

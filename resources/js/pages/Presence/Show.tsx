@@ -1,11 +1,11 @@
-import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { LanguageIcon, languageName } from '@/components/language-icon';
 import { Mascot, type Pose } from '@/components/mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import type { Presence } from '@/types/presence';
+import type { MascotKind, Presence } from '@/types/presence';
 
 interface Snapshot {
     presence: Presence;
@@ -18,7 +18,14 @@ interface Props extends Snapshot {
 
 type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
-const offline: Presence = { state: 'offline', note: null, coding: null, claude: null, music: null, app: null };
+const offline: Omit<Presence, 'profile'> = {
+    state: 'offline',
+    note: null,
+    coding: null,
+    claude: null,
+    music: null,
+    app: null,
+};
 
 const stateLabels = { online: 'Online', away: 'Away', offline: 'Offline' };
 
@@ -36,15 +43,17 @@ const silenceMilliseconds = 25_000;
 
 const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
 
+const mascots: MascotKind[] = ['cat', 'fox', 'duck'];
+
 export default function Show({ preview = false, ...initial }: Props) {
     const { presence, now, connection } = usePresence(initial, !preview);
-    const current = connection === 'lost' ? offline : presence;
-    const { state, note, coding, claude, music, app } = current;
+    const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
+    const { profile, state, note, coding, claude, music, app } = current;
     const quiet = !coding && !claude && !music && !app;
 
     return (
         <>
-            <Head title={`lyraeth · ${stateLabels[state]}`} />
+            <Head title={`${profile.name} · ${stateLabels[state]}`} />
 
             <div className="flex min-h-dvh flex-col px-4 sm:px-8">
                 <main className="mx-auto flex w-full max-w-2xl grow flex-col justify-center border-x">
@@ -52,7 +61,7 @@ export default function Show({ preview = false, ...initial }: Props) {
                         <Corners />
 
                         <header className="flex items-center gap-5 p-5 sm:gap-8 sm:p-8">
-                            <Mascot pose={poseFor(current)} className="w-24 shrink-0 sm:w-36" />
+                            <Mascot kind={profile.mascot} pose={poseFor(current)} className="w-24 shrink-0 sm:w-36" />
 
                             <div className="flex min-w-0 flex-col items-start gap-2">
                                 <Badge
@@ -62,7 +71,9 @@ export default function Show({ preview = false, ...initial }: Props) {
                                     <StateDot state={state} />
                                     {stateLabels[state]}
                                 </Badge>
-                                <h1 className="font-pixel text-4xl leading-none sm:text-5xl">lyraeth</h1>
+                                <h1 className="font-pixel text-4xl leading-none wrap-anywhere sm:text-5xl">
+                                    {profile.name}
+                                </h1>
                                 <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">
                                     {note ?? headlineFor(current)}
                                 </p>
@@ -100,7 +111,7 @@ export default function Show({ preview = false, ...initial }: Props) {
                     <ConnectionIndicator connection={preview ? 'live' : connection} />
                 </main>
 
-                {preview && <PreviewNav />}
+                {preview && <PreviewNav mascot={profile.mascot} />}
             </div>
         </>
     );
@@ -160,7 +171,9 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
     );
 }
 
-function PreviewNav() {
+function PreviewNav({ mascot }: { mascot: MascotKind }) {
+    const { url } = usePage();
+
     return (
         <nav
             aria-label="Contoh kondisi"
@@ -169,10 +182,20 @@ function PreviewNav() {
             {scenarios.map((scenario) => (
                 <Link
                     key={scenario}
-                    href={`/preview/${scenario}`}
+                    href={`/preview/${scenario}?mascot=${mascot}`}
                     className="underline-offset-4 hover:text-foreground hover:underline"
                 >
                     {scenario}
+                </Link>
+            ))}
+            <span aria-hidden="true">|</span>
+            {mascots.map((kind) => (
+                <Link
+                    key={kind}
+                    href={`${url.split('?')[0]}?mascot=${kind}`}
+                    className="underline-offset-4 hover:text-foreground hover:underline"
+                >
+                    {kind}
                 </Link>
             ))}
         </nav>

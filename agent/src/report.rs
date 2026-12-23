@@ -8,6 +8,7 @@ use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
 use crate::editor::{self, EditorContext, EditorUse};
+use crate::profile::Profile;
 use crate::sensors::{self, Music};
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
@@ -16,6 +17,7 @@ const LANGUAGE_LIMIT: usize = 50;
 /// Everything that leaves this computer.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Report {
+    profile: Option<Profile>,
     state: State,
     note: Option<String>,
     coding: Option<Coding>,
@@ -57,6 +59,7 @@ enum State {
 impl Report {
     pub fn offline() -> Self {
         Self {
+            profile: None,
             state: State::Offline,
             note: None,
             coding: None,
@@ -68,7 +71,10 @@ impl Report {
 
     pub fn collect(control: &Control, config: &Config) -> Self {
         if control.paused {
-            return Self::offline();
+            return Self {
+                profile: control.profile.clone(),
+                ..Self::offline()
+            };
         }
 
         let music = if control.music_hidden { None } else { sensors::music() };
@@ -155,6 +161,7 @@ impl Report {
         let note = control.note.as_ref().and_then(|note| note.text_at(SystemTime::now()));
 
         Self {
+            profile: control.profile.clone(),
             state: if is_idle && music.is_none() {
                 State::Away
             } else {
@@ -194,6 +201,8 @@ impl Coding {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::control::Note;
+    use crate::profile::Mascot;
 
     #[test]
     fn idle_means_away_unless_music_is_playing() {
@@ -268,9 +277,15 @@ mod tests {
     }
 
     #[test]
-    fn pausing_shares_nothing() {
+    fn pausing_shares_only_the_profile() {
+        let profile = Profile {
+            name: "Budi".into(),
+            mascot: Mascot::Fox,
+        };
         let control = Control {
+            profile: Some(profile.clone()),
             paused: true,
+            note: Some(Note::new("lagi ngopi", None).unwrap()),
             ..Control::default()
         };
         let config = Config {
@@ -279,6 +294,10 @@ mod tests {
             away_after_minutes: 5,
         };
 
-        assert_eq!(Report::collect(&control, &config), Report::offline());
+        let expected = Report {
+            profile: Some(profile),
+            ..Report::offline()
+        };
+        assert_eq!(Report::collect(&control, &config), expected);
     }
 }

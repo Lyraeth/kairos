@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::prelude::*;
+use laravel::storage;
+use laravel::storage::NotFound;
 use laravel::task;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
@@ -8,22 +10,14 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 const EXPIRES_AFTER_SECONDS: i64 = 90;
 const MAX_VIEWERS: usize = 200;
+const PROFILE_FILE: &str = "profile.json";
 
-/// The latest report, kept in memory only so no history is ever stored.
+/// The latest report, kept in memory only so no history is ever stored. Only the profile is saved to disk.
 pub struct CurrentPresence {
     latest: Mutex<Option<Report>>,
+    profile: Mutex<Profile>,
     changes: watch::Sender<()>,
     seats: Arc<Semaphore>,
-}
-
-impl Default for CurrentPresence {
-    fn default() -> Self {
-        Self {
-            latest: Mutex::default(),
-            changes: watch::Sender::new(()),
-            seats: Arc::new(Semaphore::new(MAX_VIEWERS)),
-        }
-    }
 }
 
 /// Someone following the page live, who frees their seat when dropped.
@@ -45,12 +39,53 @@ struct Report {
 }
 
 impl CurrentPresence {
-    pub fn update(&self, presence: Presence) {
+    /// Starts offline, with the profile saved before the server last stopped.
+    pub async fn restore() -> Self {
+        let profile = match storage::json(PROFILE_FILE).await {
+            Ok(profile) => profile,
+            Err(error) => {
+                if !error.is::<NotFound>() {
+                    laravel::report(error);
+                }
+                Profile::default()
+            }
+        };
+
+        Self {
+            latest: Mutex::default(),
+            profile: Mutex::new(profile),
+            changes: watch::Sender::new(()),
+            seats: Arc::new(Semaphore::new(MAX_VIEWERS)),
+        }
+    }
+
+    pub async fn update(&self, mut presence: Presence) -> laravel::Result<()> {
+        if let Some(profile) = presence.profile.take() {
+            self.remember(profile).await?;
+        }
+
         *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(Report {
             presence,
             received_at: laravel::now().timestamp(),
         });
         self.changes.send_replace(());
+
+        Ok(())
+    }
+
+    async fn remember(&self, profile: Profile) -> laravel::Result<()> {
+        if self.profile() == profile {
+            return Ok(());
+        }
+
+        storage::put(PROFILE_FILE, serde_json::to_vec(&profile)?).await?;
+        *self.profile.lock().unwrap_or_else(PoisonError::into_inner) = profile;
+
+        Ok(())
+    }
+
+    fn profile(&self) -> Profile {
+        self.profile.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// Returns `None` while every seat is taken.
@@ -66,9 +101,14 @@ impl CurrentPresence {
 
         latest.take_if(|report| report.has_expired() || matches!(report.presence.state, State::Offline));
 
-        latest
+        let presence = latest
             .as_ref()
-            .map_or_else(Presence::offline, |report| report.presence.clone())
+            .map_or_else(Presence::offline, |report| report.presence.clone());
+
+        Presence {
+            profile: Some(self.profile()),
+            ..presence
+        }
     }
 }
 
@@ -82,6 +122,8 @@ impl Report {
 #[validate(anyone)]
 #[derive(Clone, Serialize)]
 pub struct Presence {
+    /// Left out of an update to keep the current one. The page always receives it.
+    pub profile: Option<Profile>,
     pub state: State,
     #[validate(max_length(140))]
     pub note: Option<String>,
@@ -89,6 +131,31 @@ pub struct Presence {
     pub claude: Option<Claude>,
     pub music: Option<Music>,
     pub app: Option<ActiveApp>,
+}
+
+#[laravel::input]
+#[derive(Clone, PartialEq, Serialize)]
+pub struct Profile {
+    #[validate(required, max_length(30))]
+    pub name: String,
+    pub mascot: Mascot,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            name: "kairos".into(),
+            mascot: Mascot::Cat,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Mascot {
+    Cat,
+    Fox,
+    Duck,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
@@ -164,8 +231,8 @@ impl Presence {
         Self::quiet(State::Offline)
     }
 
-    pub fn sample(scenario: Scenario) -> Self {
-        match scenario {
+    pub fn sample(scenario: Scenario, mascot: Mascot) -> Self {
+        let presence = match scenario {
             Scenario::Online => Self {
                 note: Some("lagi ngopi".into()),
                 app: Some(app("Files", 3)),
@@ -207,11 +274,20 @@ impl Presence {
                 ..Self::quiet(State::Away)
             },
             Scenario::Offline => Self::offline(),
+        };
+
+        Self {
+            profile: Some(Profile {
+                name: "lyraeth".into(),
+                mascot,
+            }),
+            ..presence
         }
     }
 
     fn quiet(state: State) -> Self {
         Self {
+            profile: None,
             state,
             note: None,
             coding: None,

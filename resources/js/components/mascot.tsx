@@ -1,3 +1,5 @@
+import type { MascotKind } from '@/types/presence';
+
 export type Pose = 'idle' | 'typing' | 'music' | 'away' | 'sleeping';
 
 type Pixels = [x: number, y: number, width: number, height: number, className: string];
@@ -7,38 +9,137 @@ const gap = 'fill-card';
 const soft = 'fill-muted-foreground';
 const accent = 'fill-primary';
 
-const head: Pixels[] = [
-    [2, 0, 2, 1, ink],
-    [12, 0, 2, 1, ink],
-    [2, 1, 3, 1, ink],
-    [11, 1, 3, 1, ink],
-    [2, 2, 12, 5, ink],
-    [3, 7, 10, 1, ink],
-    [7, 6, 2, 1, gap],
-];
+interface Shape {
+    head: Pixels[];
+    body: Pixels[];
+    openEyes: Pixels[];
+    sideEyes: Pixels[];
+    closedEyes: Pixels[];
+    headphones: Pixels[];
+}
 
-const body: Pixels[] = [
-    [4, 8, 8, 1, ink],
-    [3, 9, 10, 3, ink],
-    [3, 12, 2, 1, ink],
-    [6, 12, 4, 1, ink],
-    [11, 12, 2, 1, ink],
-];
+const cat: Shape = {
+    head: [
+        [2, 0, 2, 1, ink],
+        [12, 0, 2, 1, ink],
+        [2, 1, 3, 1, ink],
+        [11, 1, 3, 1, ink],
+        [2, 2, 12, 5, ink],
+        [3, 7, 10, 1, ink],
+        [7, 6, 2, 1, gap],
+    ],
+    body: [
+        [4, 8, 8, 1, ink],
+        [3, 9, 10, 3, ink],
+        [3, 12, 2, 1, ink],
+        [6, 12, 4, 1, ink],
+        [11, 12, 2, 1, ink],
+    ],
+    openEyes: [
+        [4, 4, 1, 2, gap],
+        [11, 4, 1, 2, gap],
+    ],
+    sideEyes: [
+        [5, 4, 1, 2, gap],
+        [12, 4, 1, 2, gap],
+    ],
+    closedEyes: [
+        [4, 5, 2, 1, gap],
+        [10, 5, 2, 1, gap],
+    ],
+    headphones: [
+        [5, 1, 6, 1, accent],
+        [1, 3, 1, 3, accent],
+        [14, 3, 1, 3, accent],
+    ],
+};
 
-const openEyes: Pixels[] = [
-    [4, 4, 1, 2, gap],
-    [11, 4, 1, 2, gap],
-];
+const fox: Shape = {
+    head: [
+        [2, -1, 1, 1, ink],
+        [13, -1, 1, 1, ink],
+        [2, 0, 2, 1, accent],
+        [12, 0, 2, 1, accent],
+        [2, 1, 3, 1, accent],
+        [11, 1, 3, 1, accent],
+        [2, 2, 12, 3, accent],
+        [1, 5, 14, 1, accent],
+        [2, 6, 12, 1, accent],
+        [4, 7, 8, 1, accent],
+        [4, 6, 3, 1, gap],
+        [9, 6, 3, 1, gap],
+        [6, 7, 4, 1, gap],
+        [7, 6, 2, 1, ink],
+    ],
+    body: [
+        [0, 7, 2, 1, ink],
+        [0, 8, 2, 2, accent],
+        [1, 10, 2, 2, accent],
+        [5, 8, 6, 1, accent],
+        [3, 9, 10, 3, accent],
+        [6, 9, 4, 2, gap],
+        [3, 12, 3, 1, ink],
+        [10, 12, 3, 1, ink],
+    ],
+    openEyes: [
+        [4, 3, 1, 2, ink],
+        [11, 3, 1, 2, ink],
+    ],
+    sideEyes: [
+        [5, 3, 1, 2, ink],
+        [12, 3, 1, 2, ink],
+    ],
+    closedEyes: [
+        [4, 4, 2, 1, ink],
+        [10, 4, 2, 1, ink],
+    ],
+    headphones: [
+        [5, 1, 6, 1, ink],
+        [1, 2, 1, 3, ink],
+        [14, 2, 1, 3, ink],
+    ],
+};
 
-const sideEyes: Pixels[] = [
-    [5, 4, 1, 2, gap],
-    [12, 4, 1, 2, gap],
-];
+const duck: Shape = {
+    head: [
+        [8, -1, 2, 1, ink],
+        [7, 0, 2, 1, ink],
+        [5, 1, 6, 1, ink],
+        [4, 2, 8, 1, ink],
+        [3, 3, 10, 4, ink],
+        [4, 7, 8, 1, ink],
+        [6, 5, 4, 1, accent],
+        [5, 6, 6, 1, accent],
+    ],
+    body: [
+        [5, 8, 6, 1, ink],
+        [3, 9, 10, 2, ink],
+        [2, 9, 1, 2, ink],
+        [13, 9, 1, 2, ink],
+        [4, 11, 8, 1, ink],
+        [4, 12, 3, 1, accent],
+        [9, 12, 3, 1, accent],
+    ],
+    openEyes: [
+        [5, 3, 1, 2, gap],
+        [10, 3, 1, 2, gap],
+    ],
+    sideEyes: [
+        [6, 3, 1, 2, gap],
+        [11, 3, 1, 2, gap],
+    ],
+    closedEyes: [
+        [4, 4, 2, 1, gap],
+        [10, 4, 2, 1, gap],
+    ],
+    headphones: [
+        [5, 0, 6, 1, accent],
+        [2, 3, 1, 3, accent],
+        [13, 3, 1, 3, accent],
+    ],
+};
 
-const closedEyes: Pixels[] = [
-    [4, 5, 2, 1, gap],
-    [10, 5, 2, 1, gap],
-];
+const shapes: Record<MascotKind, Shape> = { cat, fox, duck };
 
 const laptop: Pixels[] = [
     [3, 8, 10, 1, gap],
@@ -47,56 +148,59 @@ const laptop: Pixels[] = [
     [2, 13, 12, 1, soft],
 ];
 
-const headphones: Pixels[] = [
-    [5, 1, 6, 1, accent],
-    [1, 3, 1, 3, accent],
-    [14, 3, 1, 3, accent],
-];
-
 const mug: Pixels[] = [
     [14, 10, 3, 3, soft],
     [17, 11, 1, 1, soft],
 ];
 
-const poses: Record<Pose, { base: Pixels[]; frames: [Pixels[], Pixels[]] }> = {
-    idle: { base: [...head, ...body], frames: [openEyes, sideEyes] },
-    typing: {
-        base: [...head, ...body, ...openEyes, ...laptop],
-        frames: [[[1, 11, 2, 2, ink]], [[13, 11, 2, 2, ink]]],
-    },
-    music: {
-        base: [...head, ...body, ...closedEyes, ...headphones],
-        frames: [
-            [
-                [16, 0, 1, 3, accent],
-                [15, 2, 1, 1, accent],
-            ],
-            [
-                [17, -2, 1, 3, accent],
-                [16, 0, 1, 1, accent],
-            ],
-        ],
-    },
-    away: {
-        base: [...head, ...body, ...closedEyes, ...mug],
-        frames: [[[14, 8, 1, 1, soft]], [[16, 7, 1, 1, soft]]],
-    },
-    sleeping: {
-        base: [...head.map(lowered), ...closedEyes.map(lowered), [1, 12, 14, 1, ink]],
-        frames: [
-            [
-                [14, -1, 4, 1, soft],
-                [16, 0, 1, 1, soft],
-                [15, 1, 1, 1, soft],
-                [14, 2, 4, 1, soft],
-            ],
-            [[15, 2, 2, 1, soft]],
-        ],
-    },
-};
+function drawingFor(kind: MascotKind, pose: Pose): { base: Pixels[]; frames: [Pixels[], Pixels[]] } {
+    const { head, body, openEyes, sideEyes, closedEyes, headphones } = shapes[kind];
 
-export function Mascot({ pose, className }: { pose: Pose; className?: string }) {
-    const { base, frames } = poses[pose];
+    switch (pose) {
+        case 'idle':
+            return { base: [...head, ...body], frames: [openEyes, sideEyes] };
+        case 'typing':
+            return {
+                base: [...head, ...body, ...openEyes, ...laptop],
+                frames: [[[1, 11, 2, 2, ink]], [[13, 11, 2, 2, ink]]],
+            };
+        case 'music':
+            return {
+                base: [...head, ...body, ...closedEyes, ...headphones],
+                frames: [
+                    [
+                        [16, 0, 1, 3, accent],
+                        [15, 2, 1, 1, accent],
+                    ],
+                    [
+                        [17, -2, 1, 3, accent],
+                        [16, 0, 1, 1, accent],
+                    ],
+                ],
+            };
+        case 'away':
+            return {
+                base: [...head, ...body, ...closedEyes, ...mug],
+                frames: [[[14, 8, 1, 1, soft]], [[16, 7, 1, 1, soft]]],
+            };
+        case 'sleeping':
+            return {
+                base: [...head.map(lowered), ...closedEyes.map(lowered), [1, 12, 14, 1, ink]],
+                frames: [
+                    [
+                        [14, -1, 4, 1, soft],
+                        [16, 0, 1, 1, soft],
+                        [15, 1, 1, 1, soft],
+                        [14, 2, 4, 1, soft],
+                    ],
+                    [[15, 2, 2, 1, soft]],
+                ],
+            };
+    }
+}
+
+export function Mascot({ kind, pose, className }: { kind: MascotKind; pose: Pose; className?: string }) {
+    const { base, frames } = drawingFor(kind, pose);
 
     return (
         <svg viewBox="0 -2 18 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>

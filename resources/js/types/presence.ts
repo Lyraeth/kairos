@@ -1,4 +1,7 @@
+export type MascotKind = 'cat' | 'fox' | 'duck';
+
 export interface Presence {
+    profile: { name: string; mascot: MascotKind };
     state: 'online' | 'away' | 'offline';
     note: string | null;
     coding: {

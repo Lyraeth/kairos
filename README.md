@@ -53,8 +53,10 @@ The agent in `agent/` reads what this computer is doing and sends it to the publ
 
 ```shell
 cargo install --path agent
-kairos init     # creates ~/.config/kairos/config.toml with a random token
+kairos init     # asks for a name and mascot, and creates ~/.config/kairos/config.toml with a random token
 ```
+
+Running `kairos init` again changes only the name and mascot. The server keeps both in `storage/app/private/profile.json`, so they stay on the page while the agent is offline.
 
 Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agent with `kairos start`. It runs in the background and starts again at every login.
 
@@ -62,7 +64,9 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | --- | --- |
 | `kairos start` / `kairos stop` | Run the agent in the background, or stop it and its autostart |
 | `kairos run` | Run the agent in this terminal instead |
-| `kairos pause` / `kairos resume` | Appear offline and share nothing, or start sharing again |
+| `kairos name "lyraeth"` | Change the name on the page |
+| `kairos mascot fox` | Change the mascot: `cat`, `fox`, or `duck` |
+| `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
 | `kairos status` | Show whether the agent and server are up, and every setting |
 | `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
