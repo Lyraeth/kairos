@@ -6,13 +6,118 @@ if (location.hash.length > 1) {
     history.replaceState(null, '', '/');
 }
 
+// The page is written in English, with the Indonesian for each of its texts here.
+const indonesian = {
+    'Kairos settings': 'Pengaturan kairos',
+    Language: 'Bahasa',
+    'Commands and this page': 'Perintah dan halaman ini',
+    Profile: 'Profil',
+    Name: 'Nama',
+    Cat: 'Kucing',
+    Fox: 'Rubah',
+    Duck: 'Bebek',
+    Owl: 'Burung hantu',
+    Chicken: 'Ayam',
+    Cow: 'Sapi',
+    Goat: 'Kambing',
+    Deer: 'Rusa',
+    Monkey: 'Monyet',
+    Save: 'Simpan',
+    'Status message': 'Pesan status',
+    Message: 'Pesan',
+    'having coffee': 'lagi ngopi',
+    'Disappears after': 'Hilang setelah',
+    Never: 'Tidak otomatis',
+    '30 minutes': '30 menit',
+    '1 hour': '1 jam',
+    '2 hours': '2 jam',
+    '8 hours': '8 jam',
+    Set: 'Pasang',
+    'Remove message': 'Hapus pesan',
+    'On the page': 'Tampilan halaman',
+    'The page shows you offline, with only your name and mascot':
+        'Halaman tampil offline, cuma nama dan mascot yang terlihat',
+    Music: 'Musik',
+    'Title, artist, and position in the song': 'Judul, artis, dan posisi lagu',
+    "Claude's limits": 'Limit Claude',
+    '5-hour and weekly use': 'Pemakaian 5 jam dan mingguan',
+    "Claude's tokens today": 'Token Claude hari ini',
+    'How many were written and processed': 'Jumlah yang ditulis dan diproses',
+    'Time online today': 'Total online hari ini',
+    Viewers: 'Jumlah penonton',
+    'How many have the page open, but not who they are': 'Berapa yang lagi buka halaman, tanpa info siapa',
+    'All apps': 'Semua aplikasi',
+    'Except the ones hidden below': 'Kecuali yang disembunyikan di bawah',
+    'Projects that may be named': 'Project yang namanya boleh tampil',
+    'Every other project shows as "private project".': 'Project lain tampil sebagai "project privat".',
+    'Name to show': 'Nama yang tampil',
+    'folder name': 'nama folder',
+    Allow: 'Izinkan',
+    'Allowed apps': 'Aplikasi yang diizinkan',
+    'Add one with': 'Tambah lewat',
+    'in the terminal.': 'di terminal.',
+    'Hidden apps': 'Aplikasi yang disembunyikan',
+    'App name': 'Nama aplikasi',
+    Hide: 'Sembunyikan',
+    'Saved, but:': 'Tersimpan, tapi:',
+    'Saved and sent.': 'Tersimpan dan terkirim.',
+    'Only this computer can open this page.': 'Cuma bisa dibuka dari laptop ini.',
+    'Not connected. Run `kairos web` in the terminal again.':
+        'Tidak terhubung. Jalankan `kairos web` lagi di terminal.',
+    'Now:': 'Sekarang:',
+    Now: 'Sekarang',
+    'No message yet.': 'Belum ada pesan.',
+    'disappears in': 'hilang dalam',
+    'Make private': 'Jadikan privat',
+    Remove: 'Hapus',
+    'Show again': 'Tampilkan lagi',
+    'None yet.': 'Belum ada.',
+    min: 'menit',
+    hr: 'jam',
+};
+
 const find = (selector) => document.querySelector(selector);
 const switches = [...document.querySelectorAll('[data-change]')];
+const pageTexts = collectTexts();
 let shownProfile = '';
+let language = 'en';
 
 function say(message, isProblem = false) {
     find('#message').textContent = message;
     find('#message').classList.toggle('problem', isProblem);
+}
+
+function t(text) {
+    return language === 'id' ? (indonesian[text] ?? text) : text;
+}
+
+/** Finds the page's own texts, each with a function that shows it in the current language. */
+function collectTexts() {
+    const texts = [...document.querySelectorAll('[placeholder]')].map((input) => {
+        const english = input.placeholder;
+        return () => (input.placeholder = t(english));
+    });
+    const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const english = node.data.trim();
+
+        if (english in indonesian) {
+            const [before, after] = node.data.split(english);
+            texts.push(() => (node.data = before + t(english) + after));
+        }
+    }
+
+    return texts;
+}
+
+function speak(chosen) {
+    if (chosen === language) return;
+
+    language = chosen;
+    document.documentElement.lang = chosen;
+    for (const translate of pageTexts) translate();
 }
 
 /** Returns whether the server accepted the request. */
@@ -31,16 +136,19 @@ async function request(change) {
         }
 
         show(answer);
-        if (answer.warning) say(`Tersimpan, tapi: ${answer.warning}`, true);
-        else say(change ? 'Tersimpan dan terkirim.' : 'Cuma bisa dibuka dari laptop ini.');
+        if (answer.warning) say(`${t('Saved, but:')} ${answer.warning}`, true);
+        else say(t(change ? 'Saved and sent.' : 'Only this computer can open this page.'));
         return true;
     } catch {
-        say('Tidak terhubung. Jalankan `kairos web` lagi di terminal.', true);
+        say(t('Not connected. Run `kairos web` in the terminal again.'), true);
         return false;
     }
 }
 
 function show(settings) {
+    speak(settings.language);
+    find('#language').value = settings.language;
+
     for (const input of switches) input.checked = settings[input.dataset.change];
 
     // Leaves a name alone that is still being typed while another setting changes.
@@ -52,27 +160,27 @@ function show(settings) {
     }
 
     const { note } = settings;
-    const expiry = note?.minutes_left ? ` (hilang dalam ${duration(note.minutes_left)})` : '';
-    find('#current-note').textContent = note ? `Sekarang: ${note.text}${expiry}` : 'Belum ada pesan.';
+    const expiry = note?.minutes_left ? ` (${t('disappears in')} ${duration(note.minutes_left)})` : '';
+    find('#current-note').textContent = note ? `${t('Now:')} ${note.text}${expiry}` : t('No message yet.');
     find('#clear-note').hidden = !note;
-    find('#online').textContent = `Sekarang ${duration(settings.online_minutes)}`;
+    find('#online').textContent = `${t('Now')} ${duration(settings.online_minutes)}`;
 
     list('#projects', settings.projects, ({ name, folder }) => ({
         name,
         detail: folder,
-        action: 'Jadikan privat',
+        action: t('Make private'),
         change: { change: 'remove_project', folder },
     }));
     list('#apps', settings.apps, ({ id, name, is_editor }) => ({
         name,
         detail: is_editor ? 'editor' : '',
-        action: 'Hapus',
+        action: t('Remove'),
         change: { change: 'remove_app', id },
     }));
     list('#hidden-apps', settings.hidden_apps, (name) => ({
         name,
         detail: '',
-        action: 'Tampilkan lagi',
+        action: t('Show again'),
         change: { change: 'unhide_app', name },
     }));
 
@@ -101,7 +209,7 @@ function list(selector, items, describe) {
     if (rows.length === 0) {
         const empty = document.createElement('li');
         empty.className = 'hint';
-        empty.textContent = 'Belum ada.';
+        empty.textContent = t('None yet.');
         rows.push(empty);
     }
 
@@ -109,7 +217,9 @@ function list(selector, items, describe) {
 }
 
 function duration(minutes) {
-    return minutes < 60 ? `${minutes} menit` : `${Math.floor(minutes / 60)} jam ${minutes % 60} menit`;
+    const rest = `${minutes % 60} ${t('min')}`;
+
+    return minutes < 60 ? rest : `${Math.floor(minutes / 60)} ${t('hr')} ${rest}`;
 }
 
 function onSubmit(selector, describe, clears) {
@@ -126,6 +236,8 @@ onSubmit('#profile', ({ name, mascot }) => ({ change: 'profile', name, mascot })
 onSubmit('#note', ({ text, minutes }) => ({ change: 'note', text, minutes: minutes ? Number(minutes) : null }), true);
 onSubmit('#project', ({ folder, name }) => ({ change: 'add_project', folder, name }), true);
 onSubmit('#hide-app', ({ name }) => ({ change: 'hide_app', name }), true);
+
+find('#language').addEventListener('change', (event) => request({ change: 'language', language: event.target.value }));
 
 find('#clear-note').addEventListener('click', () => request({ change: 'clear_note' }));
 

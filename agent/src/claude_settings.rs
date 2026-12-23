@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
 use crate::claude;
+use crate::language::tr;
 
 const EVENTS: [&str; 8] = [
     "UserPromptSubmit",
@@ -39,41 +40,83 @@ enum StatusLine {
 pub fn install(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl Write) -> Result<()> {
     let mut file = SettingsFile::open()?;
     let executable = env::current_exe()?;
-    let executable = executable.to_str().context("lokasi kairos bukan UTF-8")?;
+    let executable = executable
+        .to_str()
+        .with_context(|| tr!("kairos's location is not UTF-8", "lokasi kairos bukan UTF-8"))?;
 
     let added = add_hooks(&mut file.settings, executable)?;
     let status_line = add_status_line(&mut file.settings, executable);
 
     if added.is_empty() && status_line != StatusLine::Added {
-        writeln!(output, "Hook kairos sudah terpasang, tidak ada yang diubah.")?;
+        writeln!(
+            output,
+            "{}",
+            tr!(
+                "The kairos hooks are already there, nothing was changed.",
+                "Hook kairos sudah terpasang, tidak ada yang diubah."
+            )
+        )?;
     } else {
-        writeln!(output, "Yang akan ditambah ke {}:", file.path.display())?;
+        writeln!(
+            output,
+            "{}",
+            tr!("This will be added to {}:", "Yang akan ditambah ke {}:"; file.path.display())
+        )?;
         if !added.is_empty() {
-            writeln!(output, "\nHook untuk {}:", added.join(", "))?;
+            writeln!(
+                output,
+                "{}",
+                tr!("\nHooks for {}:", "\nHook untuk {}:"; added.join(", "))
+            )?;
             writeln!(output, "  {}", hook(executable))?;
         }
         if status_line == StatusLine::Added {
             writeln!(
                 output,
-                "\nstatusLine, untuk mencatat limit Claude tanpa menampilkan apa pun:"
+                "{}",
+                tr!(
+                    "\nstatusLine, to record Claude's limits without showing anything:",
+                    "\nstatusLine, untuk mencatat limit Claude tanpa menampilkan apa pun:"
+                )
             )?;
             writeln!(output, "  {}", file.settings["statusLine"])?;
         }
-        writeln!(output, "\nPengaturan lain tidak diubah.")?;
+        writeln!(
+            output,
+            "{}",
+            tr!(
+                "\nYour other settings stay as they are.",
+                "\nPengaturan lain tidak diubah."
+            )
+        )?;
 
         if !is_confirmed && !confirm(input, output)? {
-            writeln!(output, "Dibatalkan, tidak ada yang diubah.")?;
+            writeln!(
+                output,
+                "{}",
+                tr!("Cancelled, nothing was changed.", "Dibatalkan, tidak ada yang diubah.")
+            )?;
             return Ok(());
         }
         file.save(output)?;
-        writeln!(output, "Terpasang. Kalau belum terbaca, buka ulang Claude Code.")?;
+        writeln!(
+            output,
+            "{}",
+            tr!(
+                "Installed. If Claude Code does not notice, restart it.",
+                "Terpasang. Kalau belum terbaca, buka ulang Claude Code."
+            )
+        )?;
     }
 
     if status_line == StatusLine::Foreign {
         writeln!(
             output,
-            "\nKamu sudah punya statusLine, jadi tidak diubah. Untuk mencatat limit Claude, tambahkan ini \
-             di awal command-nya, dan baca datanya dari $input:\n  input=$(cat); printf '%s' \"$input\" | {};",
+            "\n{}\n  input=$(cat); printf '%s' \"$input\" | {};",
+            tr!(
+                "You already have a statusLine, so it was not changed. To record Claude's limits, add this to the start of its command, and read the data from $input:",
+                "Kamu sudah punya statusLine, jadi tidak diubah. Untuk mencatat limit Claude, tambahkan ini di awal command-nya, dan baca datanya dari $input:"
+            ),
             record_command(executable)
         )?;
     }
@@ -92,28 +135,58 @@ pub fn uninstall(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl
     }
 
     if removed.is_empty() && !removes_status_line {
-        writeln!(output, "Hook kairos tidak terpasang, tidak ada yang diubah.")?;
+        writeln!(
+            output,
+            "{}",
+            tr!(
+                "There are no kairos hooks, nothing was changed.",
+                "Hook kairos tidak terpasang, tidak ada yang diubah."
+            )
+        )?;
     } else {
-        writeln!(output, "Yang akan dihapus dari {}:", file.path.display())?;
+        writeln!(
+            output,
+            "{}",
+            tr!("This will be removed from {}:", "Yang akan dihapus dari {}:"; file.path.display())
+        )?;
         if !removed.is_empty() {
-            writeln!(output, "  Hook kairos untuk {}", removed.join(", "))?;
+            writeln!(
+                output,
+                "{}",
+                tr!("  The kairos hooks for {}", "  Hook kairos untuk {}"; removed.join(", "))
+            )?;
         }
         if removes_status_line {
-            writeln!(output, "  statusLine yang mencatat limit Claude")?;
+            writeln!(
+                output,
+                "{}",
+                tr!(
+                    "  The statusLine that records Claude's limits",
+                    "  statusLine yang mencatat limit Claude"
+                )
+            )?;
         }
 
         if !is_confirmed && !confirm(input, output)? {
-            writeln!(output, "Dibatalkan, tidak ada yang diubah.")?;
+            writeln!(
+                output,
+                "{}",
+                tr!("Cancelled, nothing was changed.", "Dibatalkan, tidak ada yang diubah.")
+            )?;
             return Ok(());
         }
         file.save(output)?;
-        writeln!(output, "Sudah dihapus.")?;
+        writeln!(output, "{}", tr!("Removed.", "Sudah dihapus."))?;
     }
 
     if status_line_command(&file.settings).is_some_and(records) {
         writeln!(
             output,
-            "\nstatusLine kamu masih menjalankan `kairos limits record`. Hapus sendiri bagian itu kalau mau."
+            "{}",
+            tr!(
+                "\nYour statusLine still runs `kairos limits record`. Remove that part yourself if you like.",
+                "\nstatusLine kamu masih menjalankan `kairos limits record`. Hapus sendiri bagian itu kalau mau."
+            )
         )?;
     }
 
@@ -129,7 +202,7 @@ impl SettingsFile {
         let settings = match contents.as_deref().map(str::trim) {
             None | Some("") => Map::new(),
             Some(json) => serde_json::from_str(json)
-                .with_context(|| format!("{} bukan JSON yang valid, jadi tidak diubah", path.display()))?,
+                .with_context(|| tr!("{} is not valid JSON, so it was not changed", "{} bukan JSON yang valid, jadi tidak diubah"; path.display()))?,
         };
 
         Ok(Self {
@@ -142,18 +215,23 @@ impl SettingsFile {
     fn save(&self, output: &mut impl Write) -> Result<()> {
         ensure!(
             read(&self.path)? == self.contents,
-            "{} baru saja berubah, coba jalankan lagi",
-            self.path.display()
+            tr!("{} has just changed, please run this again", "{} baru saja berubah, coba jalankan lagi"; self.path.display())
         );
-        fs::create_dir_all(self.path.parent().context("folder Claude Code tidak ditemukan")?)?;
+        fs::create_dir_all(self.path.parent().with_context(|| {
+            tr!(
+                "Claude Code's folder was not found",
+                "folder Claude Code tidak ditemukan"
+            )
+        })?)?;
 
         let draft = self.path.with_extension(format!("json.{}", process::id()));
         if self.contents.is_some() {
             let backup = self
                 .path
                 .with_extension(format!("json.kairos-{}.bak", Timestamp::now().as_millisecond()));
-            fs::copy(&self.path, &backup).context("tidak bisa membuat cadangan")?;
-            writeln!(output, "Cadangan: {}", backup.display())?;
+            fs::copy(&self.path, &backup)
+                .with_context(|| tr!("could not create a backup", "tidak bisa membuat cadangan"))?;
+            writeln!(output, "{}", tr!("Backup: {}", "Cadangan: {}"; backup.display()))?;
 
             // Copying first keeps the file's permissions...
             fs::copy(&self.path, &draft)?;
@@ -161,7 +239,7 @@ impl SettingsFile {
 
         fs::write(&draft, serde_json::to_string_pretty(&self.settings)? + "\n")
             .and_then(|()| fs::rename(&draft, &self.path))
-            .with_context(|| format!("tidak bisa menulis {}", self.path.display()))
+            .with_context(|| tr!("could not write {}", "tidak bisa menulis {}"; self.path.display()))
     }
 }
 
@@ -172,11 +250,11 @@ fn read(path: &Path) -> Result<Option<String>> {
 
     fs::read_to_string(path)
         .map(Some)
-        .with_context(|| format!("tidak bisa membaca {}", path.display()))
+        .with_context(|| tr!("could not read {}", "tidak bisa membaca {}"; path.display()))
 }
 
 fn confirm(input: &mut impl BufRead, output: &mut impl Write) -> Result<bool> {
-    write!(output, "Lanjut? [y/N]: ")?;
+    write!(output, "{}", tr!("Continue? [y/N]: ", "Lanjut? [y/N]: "))?;
     output.flush()?;
 
     let mut answer = String::new();
@@ -191,7 +269,12 @@ fn add_hooks(settings: &mut Map<String, Value>, executable: &str) -> Result<Vec<
         .entry("hooks")
         .or_insert_with(|| json!({}))
         .as_object_mut()
-        .context("`hooks` di settings.json bukan objek, jadi tidak diubah")?;
+        .with_context(|| {
+            tr!(
+                "`hooks` in settings.json is not an object, so nothing was changed",
+                "`hooks` di settings.json bukan objek, jadi tidak diubah"
+            )
+        })?;
     let mut added = Vec::new();
 
     for event in EVENTS {
@@ -199,7 +282,12 @@ fn add_hooks(settings: &mut Map<String, Value>, executable: &str) -> Result<Vec<
             .entry(event)
             .or_insert_with(|| json!([]))
             .as_array_mut()
-            .with_context(|| format!("`hooks.{event}` di settings.json bukan daftar, jadi tidak diubah"))?;
+            .with_context(|| {
+                tr!(
+                    "`hooks.{event}` in settings.json is not a list, so nothing was changed",
+                    "`hooks.{event}` di settings.json bukan daftar, jadi tidak diubah"
+                )
+            })?;
         let is_installed = groups
             .iter()
             .filter_map(|group| group["hooks"].as_array())
@@ -220,9 +308,12 @@ fn remove_hooks(settings: &mut Map<String, Value>) -> Result<Vec<String>> {
     let Some(hooks) = settings.get_mut("hooks") else {
         return Ok(Vec::new());
     };
-    let hooks = hooks
-        .as_object_mut()
-        .context("`hooks` di settings.json bukan objek, jadi tidak diubah")?;
+    let hooks = hooks.as_object_mut().with_context(|| {
+        tr!(
+            "`hooks` in settings.json is not an object, so nothing was changed",
+            "`hooks` di settings.json bukan objek, jadi tidak diubah"
+        )
+    })?;
     let mut removed = Vec::new();
 
     hooks.retain(|event, groups| {

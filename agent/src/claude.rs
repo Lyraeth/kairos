@@ -6,6 +6,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::language::tr;
 
 const WORKING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(15);
 const WAITING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(10);
@@ -115,7 +116,12 @@ pub fn home() -> Result<PathBuf> {
     env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(|| Some(env::home_dir()?.join(".claude")))
-        .context("folder Claude Code tidak ditemukan")
+        .with_context(|| {
+            tr!(
+                "Claude Code's folder was not found",
+                "folder Claude Code tidak ditemukan"
+            )
+        })
 }
 
 fn activity_after(event: &str) -> Option<Activity> {
@@ -135,10 +141,11 @@ fn session_path(id: &str) -> Result<PathBuf> {
         && id
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || character == '-');
-    ensure!(is_safe, "session_id tidak valid");
+    ensure!(is_safe, tr!("invalid session_id", "session_id tidak valid"));
 
     let directory = directory()?;
-    fs::create_dir_all(&directory).context("tidak bisa membuat folder sesi")?;
+    fs::create_dir_all(&directory)
+        .with_context(|| tr!("could not create the session folder", "tidak bisa membuat folder sesi"))?;
 
     Ok(directory.join(format!("{id}.json")))
 }

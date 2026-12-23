@@ -9,6 +9,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 use crate::config::{self, Config};
 use crate::control::{Control, Note};
+use crate::language::{Language, tr};
 use crate::profile::{Mascot, Profile};
 use crate::today::OnlineToday;
 
@@ -23,6 +24,7 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; c
 #[derive(Deserialize)]
 #[serde(tag = "change", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
+    Language { language: Language },
     Profile { name: String, mascot: Mascot },
     Note { text: String, minutes: Option<u32> },
     ClearNote,
@@ -43,6 +45,7 @@ enum Change {
 /// Everything the settings page shows.
 #[derive(Serialize)]
 struct Settings {
+    language: Language,
     profile: Profile,
     note: Option<CurrentNote>,
     paused: bool,
@@ -85,15 +88,33 @@ type Reply = Response<std::io::Cursor<Vec<u8>>>;
 pub fn serve() -> Result<()> {
     Config::load()?;
 
-    let server = Server::http("127.0.0.1:0").map_err(|error| anyhow!("tidak bisa membuka halaman: {error}"))?;
+    let server = Server::http("127.0.0.1:0").map_err(|error| {
+        anyhow!(tr!(
+            "could not open the page: {error}",
+            "tidak bisa membuka halaman: {error}"
+        ))
+    })?;
     let address = server.server_addr().to_string();
     let code = config::random_token()?;
 
     // Browsers never send what follows the `#`, so the code stays out of logs and other sites' reach...
-    println!("Buka http://{address}/#{code}");
-    println!("Alamat ini rahasia dan berlaku sampai kamu tekan Ctrl+C.");
+    println!(
+        "{}",
+        tr!("Open http://{address}/#{code}", "Buka http://{address}/#{code}")
+    );
+    println!(
+        "{}",
+        tr!(
+            "This address is secret and works until you press Ctrl+C.",
+            "Alamat ini rahasia dan berlaku sampai kamu tekan Ctrl+C."
+        )
+    );
 
     for mut request in server.incoming_requests() {
+        // The language may have changed in the terminal meanwhile...
+        if let Ok(control) = Control::load() {
+            control.language.use_everywhere();
+        }
         let reply = respond(&mut request, &address, &code);
         let _ = request.respond(reply);
     }
@@ -104,19 +125,23 @@ pub fn serve() -> Result<()> {
 fn respond(request: &mut Request, address: &str, code: &str) -> Reply {
     // Another site can point its own domain at this computer, but can't forge the host...
     if header(request, "host") != Some(address) {
-        return failure(403, "alamat tidak dikenal");
+        return failure(403, &tr!("unknown address", "alamat tidak dikenal"));
     }
 
     match (request.method(), request.url()) {
         (Method::Get, "/") => reply(200, "text/html", PAGE),
         (Method::Get, "/app.js") => reply(200, "text/javascript", SCRIPT),
         (Method::Get, "/style.css") => reply(200, "text/css", STYLE),
-        (Method::Get | Method::Post, "/settings") if !knows_code(request, code) => {
-            failure(403, "kode salah, buka lagi alamat dari terminal")
-        }
+        (Method::Get | Method::Post, "/settings") if !knows_code(request, code) => failure(
+            403,
+            &tr!(
+                "wrong code, open the address from the terminal again",
+                "kode salah, buka lagi alamat dari terminal"
+            ),
+        ),
         (Method::Get, "/settings") => settings(Control::load(), None),
         (Method::Post, "/settings") => update(request),
-        _ => failure(404, "tidak ditemukan"),
+        _ => failure(404, &tr!("not found", "tidak ditemukan")),
     }
 }
 
@@ -127,7 +152,9 @@ fn update(request: &mut Request) -> Reply {
         .take(BODY_LIMIT)
         .read_to_end(&mut body)
         .map_err(anyhow::Error::from)
-        .and_then(|_| serde_json::from_slice::<Change>(&body).context("perubahan tidak dikenal"));
+        .and_then(|_| {
+            serde_json::from_slice::<Change>(&body).with_context(|| tr!("unknown change", "perubahan tidak dikenal"))
+        });
     let control = change.and_then(|change| crate::save(|control| change.apply(control)));
     let warning = control
         .as_ref()
@@ -155,13 +182,20 @@ fn settings(control: Result<Control>, warning: Option<String>) -> Reply {
 impl Change {
     fn apply(self, control: &mut Control) -> Result<()> {
         match self {
+            Self::Language { language } => {
+                control.language = language;
+                language.use_everywhere();
+            }
             Self::Profile { name, mascot } => {
                 let mut profile = Profile { name, mascot };
                 profile.rename(&profile.name.clone())?;
                 control.profile = Some(profile);
             }
             Self::Note { text, minutes } => {
-                ensure!(minutes != Some(0), "durasi minimal 1 menit");
+                ensure!(
+                    minutes != Some(0),
+                    tr!("the duration must be at least 1 minute", "durasi minimal 1 menit")
+                );
                 let lasts = minutes.map(|minutes| Duration::from_secs(u64::from(minutes) * 60));
                 control.note = Some(Note::new(&text, lasts)?);
             }
@@ -184,7 +218,10 @@ impl Change {
                 control.apps.remove(&id);
             }
             Self::HideApp { name } => {
-                ensure!(!name.trim().is_empty(), "nama aplikasi kosong");
+                ensure!(
+                    !name.trim().is_empty(),
+                    tr!("the app name is empty", "nama aplikasi kosong")
+                );
                 control.hide_app(&name);
             }
             Self::UnhideApp { name } => control.unhide_app(&name),
@@ -205,6 +242,7 @@ impl Settings {
         });
 
         Self {
+            language: control.language,
             note,
             paused: control.paused,
             music: !control.music_hidden,
@@ -246,11 +284,14 @@ fn existing_folder(folder: &str) -> Result<PathBuf> {
     };
     ensure!(
         path.is_absolute(),
-        "tulis alamat folder lengkap, misalnya ~/projects/kairos"
+        tr!(
+            "write the full folder address, such as ~/projects/kairos",
+            "tulis alamat folder lengkap, misalnya ~/projects/kairos"
+        )
     );
 
-    let path = fs::canonicalize(path).context("folder tidak ditemukan")?;
-    ensure!(path.is_dir(), "itu bukan folder");
+    let path = fs::canonicalize(path).with_context(|| tr!("the folder was not found", "folder tidak ditemukan"))?;
+    ensure!(path.is_dir(), tr!("that is not a folder", "itu bukan folder"));
 
     Ok(path)
 }

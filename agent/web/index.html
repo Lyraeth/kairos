@@ -1,104 +1,113 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Pengaturan kairos</title>
+        <title>Kairos settings</title>
         <link rel="stylesheet" href="/style.css" />
         <script src="/app.js" defer></script>
     </head>
     <body>
         <main>
             <header>
-                <h1>Pengaturan kairos</h1>
-                <p id="message" role="status">Memuat...</p>
+                <h1>Kairos settings</h1>
+                <p id="message" role="status">Loading...</p>
             </header>
 
             <div id="settings" hidden>
                 <section>
-                    <h2>Profil</h2>
+                    <h2>Language</h2>
+                    <label
+                        >Commands and this page
+                        <select id="language">
+                            <option value="en" lang="en">English</option>
+                            <option value="id" lang="id">Bahasa Indonesia</option>
+                        </select>
+                    </label>
+                </section>
+
+                <section>
+                    <h2>Profile</h2>
                     <form id="profile">
-                        <label>Nama <input name="name" maxlength="30" required autocomplete="off" /></label>
+                        <label>Name <input name="name" maxlength="30" required autocomplete="off" /></label>
                         <label
                             >Mascot
                             <select name="mascot">
-                                <option value="cat">Kucing</option>
-                                <option value="fox">Rubah</option>
-                                <option value="duck">Bebek</option>
-                                <option value="owl">Burung hantu</option>
-                                <option value="chicken">Ayam</option>
-                                <option value="cow">Sapi</option>
-                                <option value="goat">Kambing</option>
-                                <option value="deer">Rusa</option>
-                                <option value="monkey">Monyet</option>
+                                <option value="cat">Cat</option>
+                                <option value="fox">Fox</option>
+                                <option value="duck">Duck</option>
+                                <option value="owl">Owl</option>
+                                <option value="chicken">Chicken</option>
+                                <option value="cow">Cow</option>
+                                <option value="goat">Goat</option>
+                                <option value="deer">Deer</option>
+                                <option value="monkey">Monkey</option>
                             </select>
                         </label>
-                        <button>Simpan</button>
+                        <button>Save</button>
                     </form>
                 </section>
 
                 <section>
-                    <h2>Pesan status</h2>
+                    <h2>Status message</h2>
                     <p id="current-note" class="hint"></p>
                     <form id="note">
                         <label class="wide"
-                            >Pesan
-                            <input name="text" maxlength="140" required autocomplete="off" placeholder="lagi ngopi"
+                            >Message
+                            <input name="text" maxlength="140" required autocomplete="off" placeholder="having coffee"
                         /></label>
                         <label
-                            >Hilang setelah
+                            >Disappears after
                             <select name="minutes">
-                                <option value="">Tidak otomatis</option>
-                                <option value="30">30 menit</option>
-                                <option value="60">1 jam</option>
-                                <option value="120">2 jam</option>
-                                <option value="480">8 jam</option>
+                                <option value="">Never</option>
+                                <option value="30">30 minutes</option>
+                                <option value="60">1 hour</option>
+                                <option value="120">2 hours</option>
+                                <option value="480">8 hours</option>
                             </select>
                         </label>
-                        <button>Pasang</button>
-                        <button type="button" id="clear-note">Hapus pesan</button>
+                        <button>Set</button>
+                        <button type="button" id="clear-note">Remove message</button>
                     </form>
                 </section>
 
                 <section>
-                    <h2>Tampilan halaman</h2>
+                    <h2>On the page</h2>
                     <label class="switch"
                         ><input type="checkbox" data-change="paused" />
                         <span
-                            >Pause <small>Halaman tampil offline, cuma nama dan mascot yang terlihat</small></span
+                            >Pause <small>The page shows you offline, with only your name and mascot</small></span
                         ></label
                     >
                     <label class="switch"
                         ><input type="checkbox" data-change="music" />
-                        <span>Musik <small>Judul, artis, dan posisi lagu</small></span></label
+                        <span>Music <small>Title, artist, and position in the song</small></span></label
                     >
                     <label class="switch"
                         ><input type="checkbox" data-change="limits" />
-                        <span>Limit Claude <small>Pemakaian 5 jam dan mingguan</small></span></label
+                        <span>Claude's limits <small>5-hour and weekly use</small></span></label
                     >
                     <label class="switch"
                         ><input type="checkbox" data-change="tokens" />
-                        <span>Token Claude hari ini <small>Jumlah yang ditulis dan diproses</small></span></label
+                        <span>Claude's tokens today <small>How many were written and processed</small></span></label
                     >
                     <label class="switch"
                         ><input type="checkbox" data-change="today" />
-                        <span>Total online hari ini <small id="online"></small></span
+                        <span>Time online today <small id="online"></small></span
                     ></label>
                     <label class="switch"
                         ><input type="checkbox" data-change="viewers" />
-                        <span
-                            >Jumlah penonton <small>Berapa yang lagi buka halaman, tanpa info siapa</small></span
-                        ></label
+                        <span>Viewers <small>How many have the page open, but not who they are</small></span></label
                     >
                     <label class="switch"
                         ><input type="checkbox" data-change="all_apps" />
-                        <span>Semua aplikasi <small>Kecuali yang disembunyikan di bawah</small></span></label
+                        <span>All apps <small>Except the ones hidden below</small></span></label
                     >
                 </section>
 
                 <section>
-                    <h2>Project yang namanya boleh tampil</h2>
-                    <p class="hint">Project lain tampil sebagai "project privat".</p>
+                    <h2>Projects that may be named</h2>
+                    <p class="hint">Every other project shows as "private project".</p>
                     <ul id="projects"></ul>
                     <form id="project">
                         <label class="wide"
@@ -111,27 +120,27 @@
                                 placeholder="~/projects/kairos"
                         /></label>
                         <label
-                            >Nama yang tampil
-                            <input name="name" maxlength="100" autocomplete="off" placeholder="nama folder"
+                            >Name to show
+                            <input name="name" maxlength="100" autocomplete="off" placeholder="folder name"
                         /></label>
-                        <button>Izinkan</button>
+                        <button>Allow</button>
                     </form>
                 </section>
 
                 <section>
-                    <h2>Aplikasi yang diizinkan</h2>
-                    <p class="hint">Tambah lewat <code>kairos app add</code> di terminal.</p>
+                    <h2>Allowed apps</h2>
+                    <p class="hint">Add one with <code>kairos app add</code> in the terminal.</p>
                     <ul id="apps"></ul>
                 </section>
 
                 <section>
-                    <h2>Aplikasi yang disembunyikan</h2>
+                    <h2>Hidden apps</h2>
                     <ul id="hidden-apps"></ul>
                     <form id="hide-app">
                         <label class="wide"
-                            >Nama aplikasi <input name="name" maxlength="100" required autocomplete="off"
+                            >App name <input name="name" maxlength="100" required autocomplete="off"
                         /></label>
-                        <button>Sembunyikan</button>
+                        <button>Hide</button>
                     </form>
                 </section>
             </div>

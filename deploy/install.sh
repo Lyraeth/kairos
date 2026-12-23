@@ -12,16 +12,16 @@ agent_config="${XDG_CONFIG_HOME:-$HOME/.config}/kairos/config.toml"
 # Ask everything before the long build.
 if [[ ! -e "$app/.env" ]]; then
     token=$(sed -n 's/^token *= *"\(.*\)"$/\1/p' "$agent_config" 2>/dev/null || true)
-    [[ -n "$token" ]] || { echo "Token agent tidak ditemukan, jalankan \`kairos init\` dulu." >&2; exit 1; }
+    [[ -n "$token" ]] || { echo "The agent's token was not found, run \`kairos init\` first." >&2; exit 1; }
 
     url="${KAIROS_URL:-}"
     if [[ -z "$url" && -t 0 ]]; then
-        read -rp "Alamat publik halamanmu, misalnya https://status.example.com [http://localhost:8001]: " url
+        read -rp "Your page's public address, such as https://status.example.com [http://localhost:8001]: " url
     fi
     url="${url:-http://localhost:8001}"
     url="${url%/}"
     [[ "$url" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || {
-        echo "Alamat tidak valid: $url. Tulis lengkap dengan https://, tanpa path." >&2
+        echo "Invalid address: $url. Write it in full with https://, without a path." >&2
         exit 1
     }
 fi
@@ -81,11 +81,11 @@ systemctl --user restart kairos-server.service
 port=$(sed -n 's/^SERVER_PORT=//p' "$app/.env")
 for _ in {1..50}; do
     if curl -fsS -o /dev/null "http://127.0.0.1:$port/up" 2>/dev/null; then
-        echo "Server jalan di http://127.0.0.1:$port, dan otomatis jalan tiap laptop nyala."
+        echo "The server runs at http://127.0.0.1:$port, and starts at every login."
         exit 0
     fi
     sleep 0.2
 done
 
-echo "Server tidak mau jalan, cek \`journalctl --user -u kairos-server\`." >&2
+echo "The server did not start, check \`journalctl --user -u kairos-server\`." >&2
 exit 1

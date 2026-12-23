@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::fs::{self, File, TryLockError};
 use std::time::{Duration, SystemTime};
 
@@ -8,6 +9,7 @@ use serde::Deserialize;
 use crate::claude::{self, Activity};
 use crate::config::{self, Config};
 use crate::control::Control;
+use crate::language::tr;
 use crate::limits::{self, Limits, Window};
 use crate::report::Report;
 use crate::sensors;
@@ -28,8 +30,13 @@ impl RunningAgent {
 
         match lock.try_lock() {
             Ok(()) => Ok(Self { _lock: lock }),
-            Err(TryLockError::WouldBlock) => bail!("agent sudah jalan di tempat lain"),
-            Err(TryLockError::Error(error)) => Err(error).context("tidak bisa mengunci agent.lock"),
+            Err(TryLockError::WouldBlock) => bail!(tr!(
+                "the agent is already running somewhere else",
+                "agent sudah jalan di tempat lain"
+            )),
+            Err(TryLockError::Error(error)) => {
+                Err(error).with_context(|| tr!("could not lock agent.lock", "tidak bisa mengunci agent.lock"))
+            }
         }
     }
 
@@ -47,7 +54,12 @@ impl Delivery {
             .create(true)
             .truncate(true)
             .open(config::directory()?.join("last-sent"))
-            .context("tidak bisa mencatat waktu kirim")?;
+            .with_context(|| {
+                tr!(
+                    "could not record the time of sending",
+                    "tidak bisa mencatat waktu kirim"
+                )
+            })?;
 
         Ok(())
     }
@@ -69,142 +81,158 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
         let text = note.text_at(now)?;
 
         Some(match note.remaining_at(now) {
-            Some(left) => format!("{text} (hilang dalam {})", describe(left)),
+            Some(left) => tr!("{text} (disappears in {})", "{text} (hilang dalam {})"; describe(left)),
             None => text.to_string(),
         })
     });
 
+    let hidden = |value: String| tr!("{value} (private, not sent)", "{value} (privat, tidak dikirim)");
+    let nothing = || tr!("none", "tidak ada");
+
     row(
-        "Profil",
-        &control
-            .profile
-            .as_ref()
-            .map_or("belum diatur, jalankan `kairos init`".into(), |profile| {
-                format!("{} ({})", profile.name, profile.mascot.id())
-            }),
+        tr!("Profile", "Profil"),
+        control.profile.as_ref().map_or_else(
+            || tr!("not set, run `kairos init`", "belum diatur, jalankan `kairos init`"),
+            |profile| format!("{} ({})", profile.name, profile.mascot.id()),
+        ),
     );
     row(
         "Agent",
         if running {
-            "jalan"
+            tr!("running", "jalan")
         } else {
-            "mati, jalankan `kairos start`"
+            tr!("stopped, run `kairos start`", "mati, jalankan `kairos start`")
         },
     );
     row(
         "Server",
         if server_is_up(config) {
-            "terhubung"
+            tr!("connected", "terhubung")
         } else {
-            "tidak bisa dihubungi"
+            tr!("unreachable", "tidak bisa dihubungi")
         },
     );
     row(
-        "Terkirim",
-        &Delivery::age().map_or("belum pernah".into(), |age| format!("{} lalu", describe(age))),
+        tr!("Last sent", "Terkirim"),
+        Delivery::age().map_or_else(
+            || tr!("never", "belum pernah"),
+            |age| tr!("{} ago", "{} lalu"; describe(age)),
+        ),
     );
     row(
         "Pause",
         if control.paused {
-            "ya, halaman tampil offline"
+            tr!("yes, the page shows you offline", "ya, halaman tampil offline")
         } else {
-            "tidak"
+            tr!("no", "tidak")
         },
     );
     row(
-        "Musik",
+        tr!("Music", "Musik"),
         if control.music_hidden {
-            "disembunyikan"
+            tr!("hidden", "disembunyikan")
         } else {
-            "ditampilkan"
+            tr!("shown", "ditampilkan")
         },
     );
     row(
-        "Diputar",
-        &sensors::music().map_or("tidak ada".into(), |music| music.to_string()),
+        tr!("Playing", "Diputar"),
+        sensors::music().map_or_else(nothing, |music| music.to_string()),
     );
     row(
-        "Aplikasi",
-        &match sensors::focused_app() {
-            Err(_) => "extension GNOME belum aktif, logout lalu login lagi".into(),
-            Ok(None) => "tidak ada".into(),
+        tr!("App", "Aplikasi"),
+        match sensors::focused_app() {
+            Err(_) => tr!(
+                "the GNOME extension is not active, log out and back in",
+                "extension GNOME belum aktif, logout lalu login lagi"
+            ),
+            Ok(None) => nothing(),
             Ok(Some(focused)) => match control.public_app(&focused) {
                 Some(app) => app.name,
-                None => format!("{} (privat, tidak dikirim)", focused.name),
+                None => hidden(focused.name),
             },
         },
     );
     row(
         "Claude",
-        &claude::sessions().first().map_or("tidak ada".into(), |session| {
-            let activity = match session.activity {
-                Activity::Working => "lagi kerja",
-                Activity::Waiting => "nunggu jawaban",
-            };
-            let project = control.project_name(&session.project).unwrap_or("project privat");
+        claude::sessions().first().map_or_else(nothing, |session| {
+            let project = control
+                .project_name(&session.project)
+                .map_or_else(|| tr!("private project", "project privat"), Into::into);
 
-            format!("{activity} di {project}")
+            match session.activity {
+                Activity::Working => tr!("working on {project}", "lagi kerja di {project}"),
+                Activity::Waiting => tr!("waiting for an answer in {project}", "nunggu jawaban di {project}"),
+            }
         }),
     );
     row(
-        "Limit",
-        &match limits::current() {
-            None => "belum ada data dari statusline Claude Code".into(),
+        tr!("Limits", "Limit"),
+        match limits::current() {
+            None => tr!(
+                "nothing from the Claude Code status line yet",
+                "belum ada data dari statusline Claude Code"
+            ),
             Some(limits) if control.shows_limits => describe_limits(&limits),
-            Some(limits) => format!("{} (privat, tidak dikirim)", describe_limits(&limits)),
+            Some(limits) => hidden(describe_limits(&limits)),
         },
     );
     let tokens = tokens::today();
-    let used = format!(
-        "{} ditulis, {} diproses hari ini",
+    let used = tr!(
+        "{} written, {} processed today",
+        "{} ditulis, {} diproses hari ini";
         compact(tokens.written),
         compact(tokens.processed)
     );
     row(
-        "Token",
-        &if control.shows_tokens {
-            used
-        } else {
-            format!("{used} (privat, tidak dikirim)")
-        },
+        tr!("Tokens", "Token"),
+        if control.shows_tokens { used } else { hidden(used) },
     );
-    let online = describe(Duration::from_secs(OnlineToday::load().minutes() * 60));
-    row(
-        "Hari ini",
-        &if control.shows_today {
-            format!("online {online}")
-        } else {
-            format!("online {online} (privat, tidak dikirim)")
-        },
+    let online = format!(
+        "online {}",
+        describe(Duration::from_secs(OnlineToday::load().minutes() * 60))
     );
     row(
-        "Penonton",
-        &match viewers(config) {
-            Err(_) => "tidak diketahui, server tidak menjawab".into(),
-            Ok(count) if control.shows_viewers => format!("{count} lagi liat"),
-            Ok(count) => format!("{count} lagi liat (privat, tidak ditampilkan)"),
+        tr!("Today", "Hari ini"),
+        if control.shows_today { online } else { hidden(online) },
+    );
+    row(
+        tr!("Viewers", "Penonton"),
+        match viewers(config) {
+            Err(_) => tr!(
+                "unknown, the server did not answer",
+                "tidak diketahui, server tidak menjawab"
+            ),
+            Ok(count) if control.shows_viewers => tr!("{count} watching", "{count} lagi liat"),
+            Ok(count) => tr!(
+                "{count} watching (private, not shown)",
+                "{count} lagi liat (privat, tidak ditampilkan)"
+            ),
         },
     );
-    row("Pesan", note.as_deref().unwrap_or("tidak ada"));
-    row("Tampil", visible_state(running, control, config));
+    row(tr!("Message", "Pesan"), note.unwrap_or_else(nothing));
+    row(tr!("Shown as", "Tampil"), visible_state(running, control, config));
 
     Ok(())
 }
 
-fn visible_state(running: bool, control: &Control, config: &Config) -> &'static str {
+fn visible_state(running: bool, control: &Control, config: &Config) -> String {
     if !running || control.paused {
-        return "offline";
+        return "offline".into();
     }
 
     if Delivery::age().is_none_or(|age| age >= EXPIRES_AFTER) {
-        return "offline, kiriman terakhir gagal (cek token dan server)";
+        return tr!(
+            "offline, the last update failed (check the token and server)",
+            "offline, kiriman terakhir gagal (cek token dan server)"
+        );
     }
 
-    Report::collect(control, config).describe_state()
+    Report::collect(control, config).describe_state().into()
 }
 
-fn row(label: &str, value: &str) {
-    println!("{label:<10}{value}");
+fn row(label: impl Display, value: impl Display) {
+    println!("{label:<11}{value}");
 }
 
 fn server_is_up(config: &Config) -> bool {
@@ -244,21 +272,24 @@ fn describe_limits(limits: &Limits) -> String {
     let describe_window = |name: &str, window: Window| {
         let left = Duration::try_from(window.resets_at.duration_since(Timestamp::now())).unwrap_or_default();
 
-        format!("{name} {}%, reset {} lagi", window.used_percentage, describe(left))
+        tr!("{name} {}%, resets in {}", "{name} {}%, reset {} lagi"; window.used_percentage, describe(left))
     };
 
-    [("5 jam", limits.five_hour), ("mingguan", limits.seven_day)]
-        .into_iter()
-        .filter_map(|(name, window)| Some(describe_window(name, window?)))
-        .collect::<Vec<_>>()
-        .join(" · ")
+    [
+        (tr!("5-hour", "5 jam"), limits.five_hour),
+        (tr!("weekly", "mingguan"), limits.seven_day),
+    ]
+    .into_iter()
+    .filter_map(|(name, window)| Some(describe_window(&name, window?)))
+    .collect::<Vec<_>>()
+    .join(" · ")
 }
 
 fn compact(count: u64) -> String {
     match count {
         0..1_000 => count.to_string(),
-        1_000..1_000_000 => format!("{} rb", count / 1_000),
-        _ => format!("{},{} jt", count / 1_000_000, count / 100_000 % 10),
+        1_000..1_000_000 => tr!("{}K", "{} rb"; count / 1_000),
+        _ => tr!("{}.{}M", "{},{} jt"; count / 1_000_000, count / 100_000 % 10),
     }
 }
 
@@ -266,10 +297,10 @@ fn describe(duration: Duration) -> String {
     let seconds = duration.as_secs();
 
     match (seconds / 3600, seconds / 60 % 60) {
-        (0, 0) => format!("{seconds} detik"),
-        (0, minutes) => format!("{minutes} menit"),
-        (hours @ 0..24, minutes) => format!("{hours} jam {minutes} menit"),
-        (hours, _) => format!("{} hari {} jam", hours / 24, hours % 24),
+        (0, 0) => tr!("{seconds}s", "{seconds} detik"),
+        (0, minutes) => tr!("{minutes}m", "{minutes} menit"),
+        (hours @ 0..24, minutes) => tr!("{hours}h {minutes}m", "{hours} jam {minutes} menit"),
+        (hours, _) => tr!("{}d {}h", "{} hari {} jam"; hours / 24, hours % 24),
     }
 }
 
@@ -278,7 +309,7 @@ fn lock_file() -> Result<File> {
         .read(true)
         .create(true)
         .open(config::directory()?.join("agent.lock"))
-        .context("tidak bisa membuka agent.lock")
+        .with_context(|| tr!("could not open agent.lock", "tidak bisa membuka agent.lock"))
 }
 
 #[cfg(test)]
@@ -288,15 +319,15 @@ mod tests {
     #[test]
     fn large_counts_are_shortened() {
         assert_eq!(compact(999), "999");
-        assert_eq!(compact(342_437), "342 rb");
-        assert_eq!(compact(37_358_223), "37,3 jt");
+        assert_eq!(compact(342_437), "342K");
+        assert_eq!(compact(37_358_223), "37.3M");
     }
 
     #[test]
     fn durations_read_naturally() {
-        assert_eq!(describe(Duration::from_secs(12)), "12 detik");
-        assert_eq!(describe(Duration::from_secs(150)), "2 menit");
-        assert_eq!(describe(Duration::from_secs(5400)), "1 jam 30 menit");
-        assert_eq!(describe(Duration::from_secs(183_600)), "2 hari 3 jam");
+        assert_eq!(describe(Duration::from_secs(12)), "12s");
+        assert_eq!(describe(Duration::from_secs(150)), "2m");
+        assert_eq!(describe(Duration::from_secs(5400)), "1h 30m");
+        assert_eq!(describe(Duration::from_secs(183_600)), "2d 3h");
     }
 }

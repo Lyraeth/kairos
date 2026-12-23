@@ -3,6 +3,7 @@ mod claude_settings;
 mod config;
 mod control;
 mod editor;
+mod language;
 mod limits;
 mod profile;
 mod report;
@@ -19,10 +20,11 @@ use std::time::{Duration, Instant};
 use std::{env, fs, io, thread};
 
 use anyhow::{Context, Result, ensure};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 
 use crate::config::Config;
 use crate::control::{Control, Note};
+use crate::language::{Language, tr};
 use crate::profile::{Mascot, Profile};
 use crate::report::Report;
 use crate::status::{Delivery, RunningAgent};
@@ -34,7 +36,7 @@ const COUNT_TOKENS_EVERY: Duration = Duration::from_secs(30);
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(30);
 
 #[derive(Parser)]
-#[command(name = "kairos", about = "Kirim status laptop ke halaman kairos")]
+#[command(name = "kairos", about = "Share what you are doing on your kairos page")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -42,95 +44,97 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Atur nama dan mascot, dan buat konfigurasi kalau belum ada
+    /// Choose a name and mascot, and create the configuration if there is none
     Init,
-    /// Lihat atau ganti nama yang tampil
+    /// Show or change the name on the page
     Name { name: Option<String> },
-    /// Lihat atau ganti mascot
+    /// Show or change the mascot
     Mascot { mascot: Option<Mascot> },
-    /// Jalankan agent di latar belakang, juga otomatis tiap login
+    /// Show or change the language of the commands and settings page
+    Language { language: Option<Language> },
+    /// Run the agent in the background, now and at every login
     Start,
-    /// Hentikan agent dan matikan jalan otomatis
+    /// Stop the agent and its autostart
     Stop,
-    /// Jalankan agent di terminal ini
+    /// Run the agent in this terminal
     Run,
-    /// Tampil offline dan berhenti mengirim status
+    /// Appear offline and stop sharing
     Pause,
-    /// Kirim status lagi
+    /// Start sharing again
     Resume,
-    /// Tampilkan atau sembunyikan musik
+    /// Show or hide music
     Music { visibility: Visibility },
-    /// Tampilkan atau sembunyikan limit Claude
+    /// Show or hide Claude's limits
     Limits { action: LimitsAction },
-    /// Tampilkan atau sembunyikan total online hari ini
+    /// Show or hide how long you have been online today
     Today { visibility: Visibility },
-    /// Tampilkan atau sembunyikan token Claude hari ini
+    /// Show or hide the tokens Claude used today
     Tokens { visibility: Visibility },
-    /// Tampilkan atau sembunyikan jumlah orang yang lagi liat halaman
+    /// Show or hide how many people are watching the page
     Viewers { visibility: Visibility },
-    /// Lihat kondisi agent dan pengaturan, atau pasang pesan status
+    /// Show the agent and every setting, or set a status message
     Status {
         message: Option<String>,
-        /// Hapus pesan status
+        /// Remove the status message
         #[arg(long, conflicts_with = "message")]
         clear: bool,
-        /// Hapus otomatis setelah durasi ini, misalnya 30m atau 1h30m
+        /// Remove it automatically after this long, such as 30m or 1h30m
         #[arg(long = "for", value_parser = control::parse_duration, requires = "message")]
         duration: Option<Duration>,
     },
-    /// Atur project yang namanya boleh tampil
+    /// Choose which projects may be named
     Project {
         #[command(subcommand)]
         action: ProjectAction,
     },
-    /// Atur aplikasi yang boleh tampil
+    /// Choose which apps may be shown
     App {
         #[command(subcommand)]
         action: AppAction,
     },
-    /// Pasang atau lepas hook di Claude Code
+    /// Add or remove the Claude Code hooks
     Claude {
         #[command(subcommand)]
         action: ClaudeAction,
     },
-    /// Terima kejadian dari hook Claude Code
+    /// Record an event from a Claude Code hook
     #[command(hide = true)]
     Hook,
-    /// Terima project dan bahasa dari extension editor
+    /// Record the project and language from an editor extension
     #[command(hide = true)]
     Editor,
-    /// Buka halaman pengaturan, hanya untuk laptop ini
+    /// Open the settings page, only for this computer
     Web,
-    /// Tampilkan persis data yang dikirim saat ini
+    /// Print exactly what is being sent
     Preview,
 }
 
 #[derive(Subcommand)]
 enum ProjectAction {
-    /// Izinkan sebuah folder, bawaannya folder ini
+    /// Allow a folder, this one by default
     Add {
         folder: Option<PathBuf>,
-        /// Nama yang tampil, bawaannya nama folder
+        /// The name to show, the folder's by default
         #[arg(long)]
         name: Option<String>,
     },
-    /// Jadikan privat lagi
+    /// Make it private again
     Remove { folder: Option<PathBuf> },
-    /// Lihat project yang diizinkan
+    /// List the allowed projects
     List,
 }
 
 #[derive(Subcommand)]
 enum ClaudeAction {
-    /// Pasang hook, setelah menunjukkan perubahannya
+    /// Add the hooks, after showing the changes
     Install {
-        /// Langsung pasang tanpa bertanya
+        /// Add them without asking
         #[arg(short, long)]
         yes: bool,
     },
-    /// Lepas hook yang dipasang kairos
+    /// Remove the hooks kairos added
     Uninstall {
-        /// Langsung lepas tanpa bertanya
+        /// Remove them without asking
         #[arg(short, long)]
         yes: bool,
     },
@@ -138,24 +142,24 @@ enum ClaudeAction {
 
 #[derive(Subcommand)]
 enum AppAction {
-    /// Tampilkan semua aplikasi, kecuali yang disembunyikan
+    /// Show every app, except the hidden ones
     Auto { mode: Visibility },
-    /// Jangan pernah tampilkan aplikasi ini
+    /// Never show this app
     Hide { name: String },
-    /// Batalkan hide
+    /// Undo hide
     Unhide { name: String },
-    /// Izinkan aplikasi yang kamu buka dalam 5 detik
+    /// Allow the app you open within 5 seconds
     Add {
-        /// Nama yang tampil, bawaannya nama aplikasi
+        /// The name to show, the app's by default
         #[arg(long)]
         name: Option<String>,
-        /// Hitung sebagai ngoding
+        /// Count it as coding
         #[arg(long)]
         editor: bool,
     },
-    /// Sembunyikan lagi, pakai nama dari `kairos app list`
+    /// Hide it again, by its name in `kairos app list`
     Remove { name: String },
-    /// Lihat pengaturan aplikasi
+    /// Show the app settings
     List,
 }
 
@@ -169,13 +173,17 @@ enum Visibility {
 enum LimitsAction {
     On,
     Off,
-    /// Terima data statusline Claude Code
+    /// Record the input of the Claude Code status line
     #[value(hide = true)]
     Record,
 }
 
 fn main() -> Result<()> {
-    match Cli::parse().command {
+    // An unreadable file is reported by the command that needs it...
+    Control::load().unwrap_or_default().language.use_everywhere();
+    let matches = language::translate_help(Cli::command()).get_matches();
+
+    match Cli::from_arg_matches(&matches)?.command {
         Command::Init => init(),
         Command::Name { name: None } => {
             println!("{}", Control::load()?.profile.unwrap_or_default().name);
@@ -195,6 +203,24 @@ fn main() -> Result<()> {
         }
         Command::Mascot { mascot: Some(mascot) } => {
             change(|control| control.profile.get_or_insert_default().mascot = mascot)
+        }
+        Command::Language { language: None } => {
+            let current = Control::load()?.language;
+            for language in Language::value_variants() {
+                println!("{} {}", if *language == current { "*" } else { " " }, language.label());
+            }
+            Ok(())
+        }
+        Command::Language {
+            language: Some(language),
+        } => {
+            save(|control| {
+                control.language = language;
+                Ok(())
+            })?;
+            language.use_everywhere();
+            println!("{}", tr!("Now in English.", "Sekarang pakai bahasa Indonesia."));
+            Ok(())
         }
         Command::Start => {
             Config::load()?;
@@ -270,8 +296,17 @@ fn init() -> Result<()> {
     control.profile = Some(profile);
     control.save()?;
 
-    println!("Konfigurasi dibuat di {}", path.display());
-    println!("Salin token di dalamnya ke KAIROS_TOKEN pada .env server.");
+    println!(
+        "{}",
+        tr!("Configuration created at {}", "Konfigurasi dibuat di {}"; path.display())
+    );
+    println!(
+        "{}",
+        tr!(
+            "For development, copy its token to KAIROS_TOKEN in the server's .env. deploy/install.sh does it for you.",
+            "Untuk development, salin token di dalamnya ke KAIROS_TOKEN pada .env server. deploy/install.sh mengisinya sendiri."
+        )
+    );
     Ok(())
 }
 
@@ -307,21 +342,37 @@ fn app(action: AppAction) -> Result<()> {
         AppAction::Add { name, editor } => {
             ensure!(
                 sensors::focused_app().is_ok(),
-                "extension GNOME belum aktif. Kalau baru dipasang, logout lalu login lagi"
+                tr!(
+                    "the GNOME extension is not active. If you just installed it, log out and back in",
+                    "extension GNOME belum aktif. Kalau baru dipasang, logout lalu login lagi"
+                )
             );
-            println!("Buka aplikasinya sekarang, dibaca dalam 5 detik...");
+            println!(
+                "{}",
+                tr!(
+                    "Open the app now, it will be read in 5 seconds...",
+                    "Buka aplikasinya sekarang, dibaca dalam 5 detik..."
+                )
+            );
             thread::sleep(Duration::from_secs(5));
 
-            let focused = sensors::focused_app()?.context("tidak ada aplikasi yang aktif")?;
+            let focused =
+                sensors::focused_app()?.with_context(|| tr!("no app is in focus", "tidak ada aplikasi yang aktif"))?;
             let name = name.unwrap_or(focused.name);
             let mut control = Control::load()?;
             control.allow_app(focused.id, &name, editor)?;
-            println!("{name} boleh tampil.");
+            println!("{}", tr!("{name} may be shown.", "{name} boleh tampil."));
             change(|saved| saved.apps = control.apps)
         }
         AppAction::Remove { name } => {
             let is_allowed = Control::load()?.apps.values().any(|app| app.name == name);
-            ensure!(is_allowed, "{name} tidak ada di daftar, cek `kairos app list`");
+            ensure!(
+                is_allowed,
+                tr!(
+                    "{name} is not in the list, check `kairos app list`",
+                    "{name} tidak ada di daftar, cek `kairos app list`"
+                )
+            );
             change(|control| control.apps.retain(|_, app| app.name != name))
         }
         AppAction::Auto { mode } => change(|control| control.shows_all_apps = mode == Visibility::On),
@@ -329,17 +380,22 @@ fn app(action: AppAction) -> Result<()> {
         AppAction::Unhide { name } => change(|control| control.unhide_app(&name)),
         AppAction::List => {
             let control = Control::load()?;
-            println!("Otomatis: {}", if control.shows_all_apps { "on" } else { "off" });
+            println!(
+                "{}: {}",
+                tr!("Automatic", "Otomatis"),
+                if control.shows_all_apps { "on" } else { "off" }
+            );
 
             for app in control.apps.values() {
                 println!(
-                    "Diizinkan: {}{}",
+                    "{}: {}{}",
+                    tr!("Allowed", "Diizinkan"),
                     app.name,
                     if app.is_editor { " (editor)" } else { "" }
                 );
             }
             for name in &control.hidden_apps {
-                println!("Disembunyikan: {name}");
+                println!("{}", tr!("Hidden: {name}", "Disembunyikan: {name}"));
             }
             Ok(())
         }
@@ -354,8 +410,8 @@ fn run(config: &Config) -> Result<()> {
     })?;
 
     println!(
-        "Agent jalan, mengirim ke {}. Tekan Ctrl+C untuk berhenti.",
-        config.server
+        "{}",
+        tr!("The agent is running and sends to {}. Press Ctrl+C to stop.", "Agent jalan, mengirim ke {}. Tekan Ctrl+C untuk berhenti."; config.server)
     );
     if let Ok(control) = Control::load() {
         remind_if_paused(&control);
@@ -391,7 +447,7 @@ fn run(config: &Config) -> Result<()> {
             match report.send(config) {
                 Ok(()) => {
                     if failing {
-                        eprintln!("Terhubung lagi ke server.");
+                        eprintln!("{}", tr!("Connected to the server again.", "Terhubung lagi ke server."));
                     }
                     failing = false;
                     Delivery::record()?;
@@ -399,7 +455,13 @@ fn run(config: &Config) -> Result<()> {
                 }
                 Err(error) => {
                     if !failing {
-                        eprintln!("Gagal mengirim status, akan dicoba lagi: {error:#}");
+                        eprintln!(
+                            "{}",
+                            tr!(
+                                "Could not send the status, will try again: {error:#}",
+                                "Gagal mengirim status, akan dicoba lagi: {error:#}"
+                            )
+                        );
                     }
                     failing = true;
                 }
@@ -424,8 +486,13 @@ fn change(apply: impl FnOnce(&mut Control)) -> Result<()> {
         Ok(())
     })?;
 
-    send(&control).context("perubahan tersimpan, tapi server belum bisa dihubungi")?;
-    println!("Tersimpan dan terkirim.");
+    send(&control).with_context(|| {
+        tr!(
+            "saved, but the server could not be reached",
+            "perubahan tersimpan, tapi server belum bisa dihubungi"
+        )
+    })?;
+    println!("{}", tr!("Saved and sent.", "Tersimpan dan terkirim."));
     remind_if_paused(&control);
 
     Ok(())
@@ -448,6 +515,12 @@ fn send(control: &Control) -> Result<()> {
 
 fn remind_if_paused(control: &Control) {
     if control.paused {
-        eprintln!("Sedang pause: halaman tampil offline. Jalankan `kairos resume` untuk aktif lagi.");
+        eprintln!(
+            "{}",
+            tr!(
+                "Paused: the page shows you offline. Run `kairos resume` to share again.",
+                "Sedang pause: halaman tampil offline. Jalankan `kairos resume` untuk aktif lagi."
+            )
+        );
     }
 }

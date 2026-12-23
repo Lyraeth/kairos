@@ -9,7 +9,7 @@ You host it yourself. An agent on your computer reads what is going on and sends
 - File names, window titles, and Claude prompts are never sent.
 - A project shows as private until you allow its name.
 - Claude limits, tokens used, time online, and the viewer count are hidden until you switch them on.
-- The page is in English and Indonesian. The commands and the settings page are in Indonesian only, for now.
+- The page, the commands, and the settings page are in English and Indonesian.
 
 ## Requirements
 
@@ -69,6 +69,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos run` | Run the agent in this terminal instead |
 | `kairos name "budi"` | Change the name on the page |
 | `kairos mascot fox` | Change the mascot: `cat`, `fox`, `duck`, `owl`, `chicken`, `cow`, `goat`, `deer`, or `monkey` |
+| `kairos language id` | Change the language of the commands and settings page: `en`, the default, or `id`. Visitors choose their own on the page |
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
 | `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page; hidden at first |
@@ -76,7 +77,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos tokens on` / `kairos tokens off` | Show or hide how many tokens Claude Code used today, added up from its transcripts on this computer; hidden at first |
 | `kairos viewers on` / `kairos viewers off` | Show or hide how many people are watching the page, counting every open tab; hidden at first, and `kairos status` always tells you |
 | `kairos status` | Show whether the agent and server are up, and every setting |
-| `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
+| `kairos status "having coffee" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
 | `kairos app hide` / `unhide` | Never show an app, given its name |

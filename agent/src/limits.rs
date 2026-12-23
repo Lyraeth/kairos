@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::language::tr;
 
 /// How much of the Claude subscription is used, as Claude Code last told its status line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -94,7 +95,12 @@ fn read() -> Result<Limits> {
         // An unreadable file is replaced by the next update...
         Ok(contents) => Ok(serde_json::from_slice(&contents).unwrap_or_default()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Limits::default()),
-        Err(error) => Err(error).context("tidak bisa membaca claude-limits.json"),
+        Err(error) => Err(error).with_context(|| {
+            tr!(
+                "could not read claude-limits.json",
+                "tidak bisa membaca claude-limits.json"
+            )
+        }),
     }
 }
 

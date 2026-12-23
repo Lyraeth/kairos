@@ -6,6 +6,7 @@ use std::{env, fs, thread};
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::config;
+use crate::language::tr;
 use crate::status::RunningAgent;
 
 const UNIT: &str = "kairos-agent.service";
@@ -13,24 +14,39 @@ const UNIT: &str = "kairos-agent.service";
 /// Runs the agent in the background now and after every login.
 pub fn start() -> Result<()> {
     if RunningAgent::exists()? {
-        bail!("agent sudah jalan. Kalau jalan di terminal lain, hentikan dulu dengan Ctrl+C");
+        bail!(tr!(
+            "the agent is already running. If it runs in another terminal, stop it there with Ctrl+C first",
+            "agent sudah jalan. Kalau jalan di terminal lain, hentikan dulu dengan Ctrl+C"
+        ));
     }
 
     let path = unit_path()?;
-    fs::create_dir_all(path.parent().context("folder systemd tidak ditemukan")?)?;
+    fs::create_dir_all(
+        path.parent()
+            .with_context(|| tr!("systemd's folder was not found", "folder systemd tidak ditemukan"))?,
+    )?;
     fs::write(&path, unit(&env::current_exe()?))?;
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", "--now", UNIT])?;
 
     for _ in 0..20 {
         if RunningAgent::exists()? {
-            println!("Agent jalan di latar belakang, dan otomatis jalan tiap kamu login.");
+            println!(
+                "{}",
+                tr!(
+                    "The agent runs in the background, and starts at every login.",
+                    "Agent jalan di latar belakang, dan otomatis jalan tiap kamu login."
+                )
+            );
             return Ok(());
         }
         thread::sleep(Duration::from_millis(100));
     }
 
-    bail!("agent tidak mau jalan, cek `journalctl --user -u {UNIT}`")
+    bail!(tr!(
+        "the agent did not start, check `journalctl --user -u {UNIT}`",
+        "agent tidak mau jalan, cek `journalctl --user -u {UNIT}`"
+    ))
 }
 
 pub fn stop() -> Result<()> {
@@ -40,9 +56,18 @@ pub fn stop() -> Result<()> {
 
     ensure!(
         !RunningAgent::exists()?,
-        "agent masih jalan di terminal lain, hentikan dengan Ctrl+C di sana"
+        tr!(
+            "the agent still runs in another terminal, stop it there with Ctrl+C",
+            "agent masih jalan di terminal lain, hentikan dengan Ctrl+C di sana"
+        )
     );
-    println!("Agent berhenti dan tidak lagi jalan otomatis.");
+    println!(
+        "{}",
+        tr!(
+            "The agent stopped and no longer starts at login.",
+            "Agent berhenti dan tidak lagi jalan otomatis."
+        )
+    );
 
     Ok(())
 }
@@ -75,7 +100,10 @@ WantedBy=graphical-session.target
 fn unit_path() -> Result<PathBuf> {
     ensure!(
         cfg!(target_os = "linux"),
-        "start dan stop baru didukung di Linux, pakai `kairos run`"
+        tr!(
+            "start and stop only work on Linux for now, use `kairos run`",
+            "start dan stop baru didukung di Linux, pakai `kairos run`"
+        )
     );
     let configs = config::directory()?;
 
@@ -87,12 +115,11 @@ fn systemctl(arguments: &[&str]) -> Result<()> {
         .arg("--user")
         .args(arguments)
         .output()
-        .context("tidak bisa menjalankan systemctl")?;
+        .with_context(|| tr!("could not run systemctl", "tidak bisa menjalankan systemctl"))?;
 
     ensure!(
         output.status.success(),
-        "systemctl gagal: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
+        tr!("systemctl failed: {}", "systemctl gagal: {}"; String::from_utf8_lossy(&output.stderr).trim())
     );
 
     Ok(())

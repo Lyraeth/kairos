@@ -150,3 +150,16 @@ fn invalid_changes_are_refused() {
     }
     assert_eq!(web.control(), None);
 }
+
+#[test]
+fn the_language_changes_right_away() {
+    let web = Web::start("web-language");
+    let blank = json!({ "change": "hide_app", "name": " " });
+    assert_eq!(web.change(blank.clone()).1["error"], "the app name is empty");
+
+    let (_, settings) = web.change(json!({ "change": "language", "language": "id" }));
+
+    assert_eq!(settings["language"], "id");
+    assert_eq!(web.change(blank).1["error"], "nama aplikasi kosong");
+    assert_eq!(web.control().unwrap()["language"], "id");
+}

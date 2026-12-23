@@ -5,6 +5,8 @@ use anyhow::{Result, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use crate::language::tr;
+
 const NAME_LIMIT: usize = 30;
 
 /// Who the public page is about. Shown even while offline or paused.
@@ -48,7 +50,11 @@ impl Profile {
 
     /// Asks for a name and mascot, keeping the current ones when the answer is empty.
     pub fn ask(mut self, input: &mut impl BufRead, output: &mut impl Write) -> Result<Self> {
-        while let Some(answer) = question(input, output, &format!("Nama yang tampil [{}]: ", self.name))? {
+        while let Some(answer) = question(
+            input,
+            output,
+            &tr!("Name to show [{}]: ", "Nama yang tampil [{}]: "; self.name),
+        )? {
             match self.rename(&answer) {
                 Ok(()) => break,
                 Err(error) => writeln!(output, "{error}")?,
@@ -65,7 +71,11 @@ impl Profile {
                     self.mascot = mascot;
                     break;
                 }
-                Err(_) => writeln!(output, "pilih salah satu: {choices}")?,
+                Err(_) => writeln!(
+                    output,
+                    "{}",
+                    tr!("choose one of: {choices}", "pilih salah satu: {choices}")
+                )?,
             }
         }
 
@@ -104,10 +114,13 @@ fn question(input: &mut impl BufRead, output: &mut impl Write, prompt: &str) -> 
 
 fn clean_name(name: &str) -> Result<String> {
     let name = name.trim();
-    ensure!(!name.is_empty(), "nama kosong");
+    ensure!(!name.is_empty(), tr!("the name is empty", "nama kosong"));
     ensure!(
         name.chars().count() <= NAME_LIMIT,
-        "nama maksimal {NAME_LIMIT} karakter"
+        tr!(
+            "the name can have at most {NAME_LIMIT} characters",
+            "nama maksimal {NAME_LIMIT} karakter"
+        )
     );
 
     Ok(name.into())

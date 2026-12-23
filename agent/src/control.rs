@@ -8,6 +8,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::config;
+use crate::language::{Language, tr};
 use crate::profile::Profile;
 use crate::sensors::FocusedApp;
 
@@ -35,6 +36,7 @@ const EDITORS: [&str; 14] = [
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Control {
+    pub language: Language,
     /// Unset until the owner chooses one, and the server then keeps its own.
     pub profile: Option<Profile>,
     pub paused: bool,
@@ -73,9 +75,12 @@ pub struct Note {
 impl Control {
     pub fn load() -> Result<Self> {
         match fs::read(path()?) {
-            Ok(contents) => serde_json::from_slice(&contents).context("control.json tidak valid"),
+            Ok(contents) => serde_json::from_slice(&contents)
+                .with_context(|| tr!("control.json is not valid", "control.json tidak valid")),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
-            Err(error) => Err(error).context("tidak bisa membaca control.json"),
+            Err(error) => {
+                Err(error).with_context(|| tr!("could not read control.json", "tidak bisa membaca control.json"))
+            }
         }
     }
 
@@ -94,12 +99,18 @@ impl Control {
     pub fn allow_project(&mut self, folder: PathBuf, name: Option<String>) -> Result<()> {
         let name = name
             .or_else(|| Some(folder.file_name()?.to_string_lossy().into_owned()))
-            .context("folder ini perlu --name")?;
+            .with_context(|| tr!("this folder needs a --name", "folder ini perlu --name"))?;
         let name = name.trim();
-        ensure!(!name.is_empty(), "nama project kosong");
+        ensure!(
+            !name.is_empty(),
+            tr!("the project name is empty", "nama project kosong")
+        );
         ensure!(
             name.chars().count() <= PROJECT_LIMIT,
-            "nama project maksimal {PROJECT_LIMIT} karakter"
+            tr!(
+                "the project name can have at most {PROJECT_LIMIT} characters",
+                "nama project maksimal {PROJECT_LIMIT} karakter"
+            )
         );
         self.projects.insert(folder, name.into());
 
@@ -108,10 +119,13 @@ impl Control {
 
     pub fn allow_app(&mut self, id: String, name: &str, is_editor: bool) -> Result<()> {
         let name = name.trim();
-        ensure!(!name.is_empty(), "nama aplikasi kosong");
+        ensure!(!name.is_empty(), tr!("the app name is empty", "nama aplikasi kosong"));
         ensure!(
             name.chars().count() <= APP_LIMIT,
-            "nama aplikasi maksimal {APP_LIMIT} karakter"
+            tr!(
+                "the app name can have at most {APP_LIMIT} characters",
+                "nama aplikasi maksimal {APP_LIMIT} karakter"
+            )
         );
         let name = name.into();
         self.apps.insert(id, AllowedApp { name, is_editor });
@@ -155,10 +169,16 @@ impl Control {
 impl Note {
     pub fn new(text: &str, lasts: Option<Duration>) -> Result<Self> {
         let text = text.trim();
-        ensure!(!text.is_empty(), "pesan status kosong");
+        ensure!(
+            !text.is_empty(),
+            tr!("the status message is empty", "pesan status kosong")
+        );
         ensure!(
             text.chars().count() <= NOTE_LIMIT,
-            "pesan status maksimal {NOTE_LIMIT} karakter"
+            tr!(
+                "the status message can have at most {NOTE_LIMIT} characters",
+                "pesan status maksimal {NOTE_LIMIT} karakter"
+            )
         );
 
         Ok(Self {
@@ -186,7 +206,12 @@ fn is_known_editor(id: &str) -> bool {
 }
 
 pub fn parse_duration(input: &str) -> Result<Duration, String> {
-    let invalid = || "pakai format seperti 30m, 2h, atau 1h30m".to_string();
+    let invalid = || {
+        tr!(
+            "use a format like 30m, 2h, or 1h30m",
+            "pakai format seperti 30m, 2h, atau 1h30m"
+        )
+    };
     let (hours, rest) = input.split_once('h').unwrap_or(("0", input));
     let minutes = match rest {
         "" => "0",

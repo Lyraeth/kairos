@@ -8,6 +8,7 @@ use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
 use crate::editor::{self, EditorContext, EditorUse};
+use crate::language::tr;
 use crate::limits::{self, Limits};
 use crate::profile::Profile;
 use crate::sensors::{self, Music};
@@ -174,7 +175,7 @@ impl Report {
             .header("accept", "application/json")
             .header("authorization", format!("Bearer {}", config.token))
             .send_json(self)
-            .context("server tidak menerima status")?;
+            .with_context(|| tr!("the server did not accept the status", "server tidak menerima status"))?;
 
         Ok(())
     }

@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::language::tr;
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -18,9 +20,9 @@ impl Config {
     pub fn load() -> Result<Self> {
         let path = path()?;
         let contents = fs::read_to_string(&path)
-            .with_context(|| format!("tidak bisa membaca {}, jalankan `kairos init` dulu", path.display()))?;
+            .with_context(|| tr!("could not read {}, run `kairos init` first", "tidak bisa membaca {}, jalankan `kairos init` dulu"; path.display()))?;
 
-        toml::from_str(&contents).with_context(|| format!("{} tidak valid", path.display()))
+        toml::from_str(&contents).with_context(|| tr!("{} is not valid", "{} tidak valid"; path.display()))
     }
 
     pub fn exists() -> Result<bool> {
@@ -39,7 +41,7 @@ impl Config {
         private_file()
             .create_new(true)
             .open(&path)
-            .with_context(|| format!("tidak bisa membuat {}", path.display()))?
+            .with_context(|| tr!("could not create {}", "tidak bisa membuat {}"; path.display()))?
             .write_all(toml::to_string(&config)?.as_bytes())?;
 
         Ok(path)
@@ -55,7 +57,14 @@ pub fn directory() -> Result<PathBuf> {
             .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
     };
 
-    Ok(base.context("folder konfigurasi tidak ditemukan")?.join("kairos"))
+    Ok(base
+        .with_context(|| {
+            tr!(
+                "the configuration folder was not found",
+                "folder konfigurasi tidak ditemukan"
+            )
+        })?
+        .join("kairos"))
 }
 
 /// Options for a file only its owner can read.
@@ -74,7 +83,7 @@ pub fn write_private(path: &Path, contents: &[u8]) -> Result<()> {
         .truncate(true)
         .open(path)
         .and_then(|mut file| file.write_all(contents))
-        .with_context(|| format!("tidak bisa menulis {}", path.display()))
+        .with_context(|| tr!("could not write {}", "tidak bisa menulis {}"; path.display()))
 }
 
 fn path() -> Result<PathBuf> {
@@ -83,7 +92,8 @@ fn path() -> Result<PathBuf> {
 
 pub fn random_token() -> Result<String> {
     let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes).context("tidak bisa membuat token acak")?;
+    getrandom::fill(&mut bytes)
+        .with_context(|| tr!("could not create a random token", "tidak bisa membuat token acak"))?;
 
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
