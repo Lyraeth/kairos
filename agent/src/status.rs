@@ -10,6 +10,7 @@ use crate::control::Control;
 use crate::limits::{self, Limits, Window};
 use crate::report::Report;
 use crate::sensors;
+use crate::today::OnlineToday;
 
 /// How long the server keeps showing a report without hearing from the agent again.
 const EXPIRES_AFTER: Duration = Duration::from_secs(90);
@@ -149,6 +150,15 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             None => "belum ada data dari statusline Claude Code".into(),
             Some(limits) if control.shows_limits => describe_limits(&limits),
             Some(limits) => format!("{} (privat, tidak dikirim)", describe_limits(&limits)),
+        },
+    );
+    let online = describe(Duration::from_secs(OnlineToday::load().minutes() * 60));
+    row(
+        "Hari ini",
+        &if control.shows_today {
+            format!("online {online}")
+        } else {
+            format!("online {online} (privat, tidak dikirim)")
         },
     );
     row("Pesan", note.as_deref().unwrap_or("tidak ada"));

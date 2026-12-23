@@ -125,6 +125,9 @@ pub struct Presence {
     /// Left out of an update to keep the current one. The page always receives it.
     pub profile: Option<Profile>,
     pub state: State,
+    /// Only sent when the owner switched it on. A day has 25 hours when the clock goes back.
+    #[validate(max_value(1500))]
+    pub online_minutes_today: Option<u32>,
     #[validate(max_length(140))]
     pub note: Option<String>,
     pub coding: Option<Coding>,
@@ -274,6 +277,7 @@ impl Presence {
                 coding: Some(coding(Some("kairos"), 80)),
                 claude: Some(claude(ClaudeActivity::Working, Some("kairos"), 4)),
                 limits: Some(limits()),
+                online_minutes_today: Some(320),
                 music: Some(music()),
                 app: Some(app("Terminal", 26)),
                 ..Self::quiet(State::Online)
@@ -314,6 +318,7 @@ impl Presence {
         Self {
             profile: None,
             state,
+            online_minutes_today: None,
             note: None,
             coding: None,
             claude: None,

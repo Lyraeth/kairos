@@ -11,6 +11,7 @@ use crate::editor::{self, EditorContext, EditorUse};
 use crate::limits::{self, Limits};
 use crate::profile::Profile;
 use crate::sensors::{self, Music};
+use crate::today::OnlineToday;
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const LANGUAGE_LIMIT: usize = 50;
@@ -20,6 +21,7 @@ const LANGUAGE_LIMIT: usize = 50;
 pub struct Report {
     profile: Option<Profile>,
     state: State,
+    online_minutes_today: Option<u64>,
     note: Option<String>,
     coding: Option<Coding>,
     claude: Option<Claude>,
@@ -63,6 +65,7 @@ impl Report {
         Self {
             profile: None,
             state: State::Offline,
+            online_minutes_today: None,
             note: None,
             coding: None,
             claude: None,
@@ -85,6 +88,7 @@ impl Report {
 
         let mut report = Self::assemble(control, &claude::sessions(), music, is_idle);
         report.add_limits(control, limits::current());
+        report.add_today(control, OnlineToday::load());
 
         if !is_idle {
             report.add_app(control);
@@ -102,6 +106,10 @@ impl Report {
 
     fn add_limits(&mut self, control: &Control, limits: Option<Limits>) {
         self.limits = limits.filter(|_| control.shows_limits);
+    }
+
+    fn add_today(&mut self, control: &Control, today: OnlineToday) {
+        self.online_minutes_today = control.shows_today.then(|| today.minutes());
     }
 
     fn add_app(&mut self, control: &Control) {
@@ -168,6 +176,10 @@ impl Report {
         }
     }
 
+    pub fn is_online(&self) -> bool {
+        self.state == State::Online
+    }
+
     pub fn is_offline(&self) -> bool {
         self.state == State::Offline
     }
@@ -182,6 +194,7 @@ impl Report {
             } else {
                 State::Online
             },
+            online_minutes_today: None,
             note: note.map(Into::into),
             coding: if is_idle {
                 None
@@ -278,6 +291,19 @@ mod tests {
         control.shows_limits = true;
         report.add_limits(&control, limits);
         assert_eq!(report.limits, limits);
+    }
+
+    #[test]
+    fn time_online_stays_private_until_switched_on() {
+        let mut control = Control::default();
+        let mut report = Report::assemble(&control, &[], None, false);
+
+        report.add_today(&control, OnlineToday::load());
+        assert_eq!(report.online_minutes_today, None);
+
+        control.shows_today = true;
+        report.add_today(&control, OnlineToday::load());
+        assert!(report.online_minutes_today.is_some());
     }
 
     fn editing(folder: &str) -> Report {

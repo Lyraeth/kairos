@@ -69,6 +69,7 @@ Set `KAIROS_TOKEN` in the server's `.env` to the same token, then start the agen
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
 | `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page; hidden at first |
+| `kairos today on` / `kairos today off` | Show or hide how long you have been online today; hidden at first, and earlier days are never kept |
 | `kairos status` | Show whether the agent and server are up, and every setting |
 | `kairos status "lagi ngopi" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |

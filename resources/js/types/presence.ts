@@ -8,6 +8,7 @@ export interface LimitWindow {
 export interface Presence {
     profile: { name: string; mascot: MascotKind };
     state: 'online' | 'away' | 'offline';
+    online_minutes_today: number | null;
     note: string | null;
     coding: {
         project: string | null;

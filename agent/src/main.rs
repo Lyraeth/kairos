@@ -8,6 +8,7 @@ mod report;
 mod sensors;
 mod service;
 mod status;
+mod today;
 
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -22,6 +23,7 @@ use crate::control::{Control, Note};
 use crate::profile::{Mascot, Profile};
 use crate::report::Report;
 use crate::status::{Delivery, RunningAgent};
+use crate::today::OnlineToday;
 
 const CHECK_EVERY: Duration = Duration::from_secs(3);
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(30);
@@ -55,6 +57,8 @@ enum Command {
     Music { visibility: Visibility },
     /// Tampilkan atau sembunyikan limit Claude
     Limits { action: LimitsAction },
+    /// Tampilkan atau sembunyikan total online hari ini
+    Today { visibility: Visibility },
     /// Lihat kondisi agent dan pengaturan, atau pasang pesan status
     Status {
         message: Option<String>,
@@ -178,6 +182,7 @@ fn main() -> Result<()> {
                 Ok(())
             }
         },
+        Command::Today { visibility } => change(|control| control.shows_today = visibility == Visibility::On),
         Command::Status {
             message: None,
             clear: false,
@@ -316,6 +321,8 @@ fn run(config: &Config) -> Result<()> {
 
     let mut sent: Option<(Report, Instant)> = None;
     let mut failing = false;
+    let mut today = OnlineToday::load();
+    let mut checked_at = Instant::now();
 
     loop {
         // An unreadable control file may be hiding a pause, so share nothing...
@@ -323,6 +330,12 @@ fn run(config: &Config) -> Result<()> {
             Control::load().map_or_else(|_| Report::offline(), |control| Report::collect(&control, config));
         if let Some((last, _)) = &sent {
             report.steady(last);
+        }
+
+        let elapsed = checked_at.elapsed();
+        checked_at = Instant::now();
+        if report.is_online() {
+            today.add(elapsed)?;
         }
 
         if is_due(&report, sent.as_ref()) {

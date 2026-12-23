@@ -41,6 +41,8 @@ pub struct Control {
     pub music_hidden: bool,
     /// Shows how much of the Claude subscription is used.
     pub shows_limits: bool,
+    /// Shows how long the owner has been online today.
+    pub shows_today: bool,
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,

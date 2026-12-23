@@ -22,6 +22,7 @@ type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
 const offline: Omit<Presence, 'profile'> = {
     state: 'offline',
+    online_minutes_today: null,
     note: null,
     coding: null,
     claude: null,
@@ -51,7 +52,7 @@ const mascots: MascotKind[] = ['cat', 'fox', 'duck'];
 export default function Show({ preview = false, ...initial }: Props) {
     const { presence, now, connection } = usePresence(initial, !preview);
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
-    const { profile, state, note, coding, claude, limits, music, app } = current;
+    const { profile, state, online_minutes_today, note, coding, claude, limits, music, app } = current;
     const headline = note ?? headlineFor(current);
 
     return (
@@ -67,13 +68,21 @@ export default function Show({ preview = false, ...initial }: Props) {
                             <TalkingMascot presence={current} pose={poseFor(current)} />
 
                             <div className="flex min-w-0 flex-col items-start gap-2">
-                                <Badge
-                                    variant="outline"
-                                    className={`rounded-none ${state === 'offline' ? 'text-muted-foreground' : ''}`}
-                                >
-                                    <StateDot state={state} />
-                                    <Fade id={state}>{stateLabels[state]}</Fade>
-                                </Badge>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <Badge
+                                        variant="outline"
+                                        className={`rounded-none ${state === 'offline' ? 'text-muted-foreground' : ''}`}
+                                    >
+                                        <StateDot state={state} />
+                                        <Fade id={state}>{stateLabels[state]}</Fade>
+                                    </Badge>
+                                    {online_minutes_today !== null && online_minutes_today > 0 && (
+                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                            {state !== 'online' && 'online '}
+                                            {duration(online_minutes_today)} hari ini
+                                        </span>
+                                    )}
+                                </div>
                                 <h1 className="font-pixel text-4xl leading-none wrap-anywhere sm:text-5xl">
                                     {profile.name}
                                 </h1>
@@ -407,10 +416,14 @@ function headlineFor({ state, coding, claude, music, app }: Presence) {
 
 function elapsed(since: string, now: string) {
     const minutes = Math.max(0, Math.floor((Date.parse(now) - Date.parse(since)) / 60_000));
+
+    return minutes > 0 ? duration(minutes) : 'baru aja';
+}
+
+function duration(minutes: number) {
     const hours = Math.floor(minutes / 60);
 
-    if (hours > 0) return `${hours}j ${minutes % 60}m`;
-    return minutes > 0 ? `${minutes}m` : 'baru aja';
+    return hours > 0 ? `${hours}j ${minutes % 60}m` : `${minutes}m`;
 }
 
 function remaining(until: string, now: string) {
@@ -418,8 +431,7 @@ function remaining(until: string, now: string) {
     const hours = Math.floor(minutes / 60);
 
     if (minutes < 1) return 'sebentar lagi';
-    if (hours >= 24) return `${Math.floor(hours / 24)}h ${hours % 24}j lagi`;
-    return hours > 0 ? `${hours}j ${minutes % 60}m lagi` : `${minutes}m lagi`;
+    return hours >= 24 ? `${Math.floor(hours / 24)}h ${hours % 24}j lagi` : `${duration(minutes)} lagi`;
 }
 
 function clock(seconds: number) {
