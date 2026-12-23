@@ -18,7 +18,7 @@ ctrlc = { version = "3", features = ["termination"] }
 getrandom = "0.4"
 jiff = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 tiny_http = "0.12"
 toml = "1"
 ureq = { version = "3", features = ["json"] }

@@ -110,6 +110,14 @@ impl Session {
     }
 }
 
+/// Where Claude Code keeps its settings and transcripts.
+pub fn home() -> Result<PathBuf> {
+    env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| Some(env::home_dir()?.join(".claude")))
+        .context("folder Claude Code tidak ditemukan")
+}
+
 fn activity_after(event: &str) -> Option<Activity> {
     match event {
         "UserPromptSubmit" | "PostToolUse" | "PostToolUseFailure" => Some(Activity::Working),

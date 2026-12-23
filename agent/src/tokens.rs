@@ -1,17 +1,17 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use std::{env, mem};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 use serde::{Deserialize, Serialize};
 
-use crate::config;
+use crate::{claude, config};
 
 /// Tokens Claude Code used today on this computer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -74,12 +74,7 @@ pub fn today() -> Tokens {
 
 impl TokenCounter {
     pub fn new() -> Result<Self> {
-        let claude = env::var_os("CLAUDE_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| Some(env::home_dir()?.join(".claude")))
-            .context("folder Claude Code tidak ditemukan")?;
-
-        Ok(Self::reading(claude.join("projects")))
+        Ok(Self::reading(claude::home()?.join("projects")))
     }
 
     /// Counts what is new, and saves the total when it changed.
@@ -237,7 +232,7 @@ mod tests {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let folder = env::temp_dir().join(format!("kairos-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("kairos-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("project/session/subagents")).unwrap();
 

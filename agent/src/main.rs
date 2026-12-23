@@ -1,4 +1,5 @@
 mod claude;
+mod claude_settings;
 mod config;
 mod control;
 mod editor;
@@ -87,6 +88,11 @@ enum Command {
         #[command(subcommand)]
         action: AppAction,
     },
+    /// Pasang atau lepas hook di Claude Code
+    Claude {
+        #[command(subcommand)]
+        action: ClaudeAction,
+    },
     /// Terima kejadian dari hook Claude Code
     #[command(hide = true)]
     Hook,
@@ -112,6 +118,22 @@ enum ProjectAction {
     Remove { folder: Option<PathBuf> },
     /// Lihat project yang diizinkan
     List,
+}
+
+#[derive(Subcommand)]
+enum ClaudeAction {
+    /// Pasang hook, setelah menunjukkan perubahannya
+    Install {
+        /// Langsung pasang tanpa bertanya
+        #[arg(short, long)]
+        yes: bool,
+    },
+    /// Lepas hook yang dipasang kairos
+    Uninstall {
+        /// Langsung lepas tanpa bertanya
+        #[arg(short, long)]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -206,6 +228,13 @@ fn main() -> Result<()> {
         }
         Command::Project { action } => project(action),
         Command::App { action } => app(action),
+        Command::Claude { action } => {
+            let (input, output) = (&mut io::stdin().lock(), &mut io::stdout());
+            match action {
+                ClaudeAction::Install { yes } => claude_settings::install(yes, input, output),
+                ClaudeAction::Uninstall { yes } => claude_settings::uninstall(yes, input, output),
+            }
+        }
         Command::Hook => {
             // Claude Code must never notice a problem here...
             let _ = claude::record();

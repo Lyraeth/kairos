@@ -81,14 +81,21 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
+| `kairos claude install` / `uninstall` | Add or remove the Claude Code hooks, after showing the changes; `--yes` skips the question |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos preview` | Print exactly what is being sent |
 
 ## Claude Code
 
-To show Claude Code activity, run `kairos hook` from the `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd` hooks in `~/.claude/settings.json`. It keeps only the session's folder, state, and times on this computer, never prompts or file names.
+To show Claude Code activity, run:
 
-To record Claude's 5-hour and weekly limits, pass the status line's input to `kairos limits record` at the start of the `statusLine` command in `~/.claude/settings.json`. It prints nothing, and keeps only the percentages and reset times:
+```shell
+kairos claude install
+```
+
+It shows what it will add to `~/.claude/settings.json`, asks first, and keeps a backup next to the file. Your other hooks and settings stay as they are, and `kairos claude uninstall` removes only what it added. The hooks keep only the session's folder, state, and times on this computer, never prompts or file names.
+
+It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages and reset times. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
 
 ```shell
 input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line
