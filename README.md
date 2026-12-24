@@ -75,7 +75,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos language id` | Change the language of the commands and settings page: `en`, the default, or `id`. Visitors choose their own on the page |
 | `kairos pause` / `kairos resume` | Appear offline and share nothing but the name and mascot, or start sharing again |
 | `kairos music off` / `kairos music on` | Hide or show music |
-| `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page; hidden at first |
+| `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page, and how much the 5-hour one rose since your last prompt; hidden at first |
 | `kairos today on` / `kairos today off` | Show or hide how long you have been online today; hidden at first, and earlier days are never kept |
 | `kairos tokens on` / `kairos tokens off` | Show or hide how many tokens Claude Code used today, added up from its transcripts on this computer; hidden at first |
 | `kairos viewers on` / `kairos viewers off` | Show or hide how many people are watching the page, counting every open tab; hidden at first, and `kairos status` always tells you |
@@ -111,7 +111,7 @@ kairos claude install
 
 It shows what it will add to `~/.claude/settings.json`, asks first, and keeps a backup next to the file. Your other hooks and settings stay as they are, and `kairos claude uninstall` removes only what it added. The hooks keep only the session's folder, state, and times on this computer, never prompts or file names.
 
-It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages and reset times. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
+It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages and reset times. The rise since your last prompt covers your whole account, so other sessions and claude.ai count too. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
 
 ```shell
 input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line

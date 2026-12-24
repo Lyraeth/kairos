@@ -34,6 +34,7 @@ export interface Text {
     days: (days: number, hours: number) => string;
     /** Without a time left, the window resets any moment now. */
     resets: (left: string | null) => string;
+    gained: (points: number) => string;
     today: (duration: string, isOnline: boolean) => string;
     tokensWritten: (count: number) => string;
     tokensProcessed: (count: number) => string;
@@ -77,6 +78,7 @@ const id: Text = {
     duration: (minutes) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}j ${minutes % 60}m`),
     days: (days, hours) => `${days}h ${hours}j`,
     resets: (left) => (left ? `reset ${left} lagi` : 'reset sebentar lagi'),
+    gained: (points) => `+${points}% prompt terakhir`,
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} hari ini`,
     tokensWritten: (count) => `${compact(count, 'id')} ditulis hari ini`,
     tokensProcessed: (count) => `${compact(count, 'id')} diproses, termasuk konteks yang dibaca ulang`,
@@ -163,6 +165,7 @@ const en: Text = {
     duration: (minutes) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`),
     days: (days, hours) => `${days}d ${hours}h`,
     resets: (left) => (left ? `resets in ${left}` : 'resets soon'),
+    gained: (points) => `+${points}% last prompt`,
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} today`,
     tokensWritten: (count) => `${compact(count, 'en')} written today`,
     tokensProcessed: (count) => `${compact(count, 'en')} processed, including context read again`,

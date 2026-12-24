@@ -307,6 +307,7 @@ mod tests {
                 resets_at: Timestamp::UNIX_EPOCH,
             }),
             seven_day: None,
+            gained_since_prompt: Some(3),
         });
         let mut control = Control::default();
         let mut report = Report::assemble(&control, &[], None, false);

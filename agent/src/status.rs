@@ -293,18 +293,24 @@ fn client() -> ureq::Agent {
 }
 
 fn describe_limits(limits: &Limits) -> String {
-    let describe_window = |name: &str, window: Window| {
+    let gained = limits.gained_since_prompt.map_or_else(String::new, |gained| {
+        tr!(
+            " (+{gained}% since the last prompt)",
+            " (+{gained}% sejak prompt terakhir)"
+        )
+    });
+    let describe_window = |name: &str, window: Window, gained: &str| {
         let left = Duration::try_from(window.resets_at.duration_since(Timestamp::now())).unwrap_or_default();
 
-        tr!("{name} {}%, resets in {}", "{name} {}%, reset {} lagi"; window.used_percentage, describe(left))
+        tr!("{name} {}%{gained}, resets in {}", "{name} {}%{gained}, reset {} lagi"; window.used_percentage, describe(left))
     };
 
     [
-        (tr!("5-hour", "5 jam"), limits.five_hour),
-        (tr!("weekly", "mingguan"), limits.seven_day),
+        (tr!("5-hour", "5 jam"), limits.five_hour, gained.as_str()),
+        (tr!("weekly", "mingguan"), limits.seven_day, ""),
     ]
     .into_iter()
-    .filter_map(|(name, window)| Some(describe_window(&name, window?)))
+    .filter_map(|(name, window, gained)| Some(describe_window(&name, window?, gained)))
     .collect::<Vec<_>>()
     .join(" · ")
 }

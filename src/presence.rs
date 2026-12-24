@@ -393,6 +393,9 @@ pub struct Tokens {
 pub struct Limits {
     pub five_hour: Option<LimitWindow>,
     pub seven_day: Option<LimitWindow>,
+    /// How many points the 5-hour window rose since the last prompt.
+    #[validate(max_value(100))]
+    pub gained_since_prompt: Option<u8>,
 }
 
 #[laravel::input]
@@ -559,6 +562,7 @@ fn limits() -> Limits {
             used_percentage: 64,
             resets_at: minutes_ago(-4500),
         }),
+        gained_since_prompt: Some(3),
     }
 }
 

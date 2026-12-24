@@ -158,6 +158,7 @@ async fn the_page_shows_claude_limits(app: Application) {
             "limits": {
                 "five_hour": { "used_percentage": used_percentage, "resets_at": "2026-12-23T04:44:36Z" },
                 "seven_day": null,
+                "gained_since_prompt": 3,
             },
         })
     };
@@ -178,7 +179,8 @@ async fn the_page_shows_claude_limits(app: Application) {
         .assert_inertia()
         .equals("presence.limits.five_hour.used_percentage", 23)
         .equals("presence.limits.five_hour.resets_at", "2026-12-23T04:44:36Z")
-        .equals("presence.limits.seven_day", json!(null));
+        .equals("presence.limits.seven_day", json!(null))
+        .equals("presence.limits.gained_since_prompt", 3);
 }
 
 #[laravel::test(app = app_with_token)]

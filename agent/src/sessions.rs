@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config;
 use crate::language::tr;
+use crate::limits;
 
 const WORKING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(15);
 const WAITING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(10);
@@ -52,6 +53,11 @@ struct Event {
 pub fn record(tool: Tool) -> Result<()> {
     let event: Event = serde_json::from_reader(io::stdin().lock())?;
     let path = session_path(&event.session_id)?;
+
+    if tool == Tool::Claude && event.hook_event_name == "UserPromptSubmit" {
+        // The session matters more than the limits...
+        let _ = limits::mark_prompt();
+    }
 
     if event.hook_event_name == "SessionEnd" {
         return match fs::remove_file(path) {

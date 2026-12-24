@@ -125,10 +125,17 @@ function PresencePage({ preview = false, ...initial }: Props) {
                             )}
                         </Reveal>
                         <Reveal value={limits}>
-                            {({ five_hour, seven_day }) => (
+                            {({ five_hour, seven_day, gained_since_prompt }) => (
                                 <Row label={text.rows.limits} id="limits">
                                     <span className="grid gap-3">
-                                        {five_hour && <Limit label={text.fiveHours} window={five_hour} now={now} />}
+                                        {five_hour && (
+                                            <Limit
+                                                label={text.fiveHours}
+                                                window={five_hour}
+                                                gained={gained_since_prompt}
+                                                now={now}
+                                            />
+                                        )}
                                         {seven_day && <Limit label={text.weekly} window={seven_day} now={now} />}
                                     </span>
                                 </Row>
@@ -224,7 +231,17 @@ function SongProgress({ position, length }: { position: number; length: number }
     );
 }
 
-function Limit({ label, window, now }: { label: string; window: LimitWindow; now: string }) {
+function Limit({
+    label,
+    window,
+    gained,
+    now,
+}: {
+    label: string;
+    window: LimitWindow;
+    gained?: number | null;
+    now: string;
+}) {
     const text = useText();
     const { used_percentage, resets_at } = window;
 
@@ -233,6 +250,7 @@ function Limit({ label, window, now }: { label: string; window: LimitWindow; now
             <span className="flex flex-wrap justify-between gap-x-3">
                 <span className="tabular-nums">
                     {label} {used_percentage}%
+                    {gained ? <span className="text-muted-foreground"> · {text.gained(gained)}</span> : null}
                 </span>
                 <span className="text-muted-foreground tabular-nums">
                     {text.resets(remaining(text, resets_at, now))}

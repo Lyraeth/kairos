@@ -25,7 +25,12 @@ export interface Presence {
     } | null;
     /** The AI at work, whichever tool it is. */
     claude: { tool: Tool; activity: 'working' | 'waiting'; project: string | null; since: string } | null;
-    limits: { five_hour: LimitWindow | null; seven_day: LimitWindow | null } | null;
+    limits: {
+        five_hour: LimitWindow | null;
+        seven_day: LimitWindow | null;
+        /** How many points the 5-hour window rose since the last prompt. */
+        gained_since_prompt: number | null;
+    } | null;
     tokens_today: { written: number; processed: number } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;
