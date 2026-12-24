@@ -131,13 +131,12 @@ code --install-extension /tmp/kairos.vsix
 
 ## Development
 
-The development server needs PostgreSQL. Set `DATABASE_URL` in `.env`, and set `KAIROS_TOKEN` to the token in `~/.config/kairos/config.toml`.
+The development server needs no database. Set `KAIROS_TOKEN` in `.env` to the token in `~/.config/kairos/config.toml`.
 
 ```shell
 cp .env.example .env
 npm ci
 cargo run -- key:generate
-cargo run -- migrate
 npm run dev
 ```
 

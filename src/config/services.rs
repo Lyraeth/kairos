@@ -6,9 +6,3 @@ pub struct Agent {
     #[env("KAIROS_TOKEN")]
     pub token: Option<String>,
 }
-
-#[derive(Debug, Clone, Section)]
-pub struct Sentry {
-    #[env("SENTRY_DSN")]
-    pub dsn: Option<String>,
-}
