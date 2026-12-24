@@ -23,6 +23,7 @@ const fills = {
     'fill-card': card,
     'fill-muted-foreground': '#666666',
     'fill-primary': '#b8502f',
+    'fill-gold': '#d99a00',
 };
 
 const vite = await createServer({

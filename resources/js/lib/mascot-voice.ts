@@ -64,6 +64,14 @@ const voices: Record<MascotKind, Voice> = {
             { pitches: [700, 1200, 900], seconds: 0.16 },
         ],
     },
+    capybara: {
+        wave: 'sine',
+        tone: 900,
+        notes: [
+            { pitches: [560, 600, 540], seconds: 0.1 },
+            { pitches: [620, 1050, 980], seconds: 0.3 },
+        ],
+    },
 };
 
 const volume = 0.12;

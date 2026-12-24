@@ -31,6 +31,7 @@ pub enum Mascot {
     Goat,
     Deer,
     Monkey,
+    Capybara,
 }
 
 impl Default for Profile {
@@ -108,6 +109,7 @@ impl Mascot {
             Self::Goat => "goat",
             Self::Deer => "deer",
             Self::Monkey => "monkey",
+            Self::Capybara => "capybara",
         }
     }
 }

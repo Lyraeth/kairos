@@ -267,6 +267,7 @@ pub enum Mascot {
     Goat,
     Deer,
     Monkey,
+    Capybara,
 }
 
 impl Mascot {

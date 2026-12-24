@@ -1,4 +1,4 @@
-export type MascotKind = 'cat' | 'fox' | 'duck' | 'owl' | 'chicken' | 'cow' | 'goat' | 'deer' | 'monkey';
+export type MascotKind = 'cat' | 'fox' | 'duck' | 'owl' | 'chicken' | 'cow' | 'goat' | 'deer' | 'monkey' | 'capybara';
 
 /** Dresses the mascot up for a few days. */
 export type Season = 'christmas' | 'newyear';

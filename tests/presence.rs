@@ -436,7 +436,9 @@ async fn viewers_are_public_only_while_the_owner_shares_them(app: Application) {
 async fn every_mascot_can_be_chosen(app: Application) {
     let _disk = storage::fake("local").unwrap();
 
-    for mascot in ["cat", "fox", "duck", "owl", "chicken", "cow", "goat", "deer", "monkey"] {
+    for mascot in [
+        "cat", "fox", "duck", "owl", "chicken", "cow", "goat", "deer", "monkey", "capybara",
+    ] {
         app.put("/api/presence")
             .token("test-token")
             .json(json!({ "state": "online", "profile": { "name": "Budi", "mascot": mascot } }))

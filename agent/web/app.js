@@ -22,6 +22,7 @@ const indonesian = {
     Goat: 'Kambing',
     Deer: 'Rusa',
     Monkey: 'Monyet',
+    Capybara: 'Kapibara',
     Save: 'Simpan',
     'Status message': 'Pesan status',
     Message: 'Pesan',

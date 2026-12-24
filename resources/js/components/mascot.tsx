@@ -402,7 +402,48 @@ const monkey: Shape = {
     ],
 };
 
-const shapes: Record<MascotKind, Shape> = { cat, fox, duck, owl, chicken, cow, goat, deer, monkey };
+const capybara: Shape = {
+    head: [
+        [3, 0, 2, 1, ink],
+        [11, 0, 2, 1, ink],
+        [3, 1, 10, 1, accent],
+        [2, 2, 12, 5, accent],
+        [3, 7, 10, 1, accent],
+        [5, 4, 6, 1, soft],
+        [4, 5, 8, 3, soft],
+        [6, 5, 4, 1, ink],
+        [7, 7, 2, 1, ink],
+    ],
+    crest: [
+        [8, -2, 2, 1, soft],
+        [6, -1, 4, 2, gold],
+    ],
+    body: [
+        [3, 8, 10, 1, accent],
+        [2, 9, 12, 3, accent],
+        [3, 12, 3, 1, ink],
+        [10, 12, 3, 1, ink],
+    ],
+    openEyes: [
+        [4, 2, 1, 2, ink],
+        [11, 2, 1, 2, ink],
+    ],
+    sideEyes: [
+        [5, 2, 1, 2, ink],
+        [12, 2, 1, 2, ink],
+    ],
+    closedEyes: [
+        [3, 3, 2, 1, ink],
+        [11, 3, 2, 1, ink],
+    ],
+    headphones: [
+        [5, 1, 6, 1, ink],
+        [1, 3, 1, 3, ink],
+        [14, 3, 1, 3, ink],
+    ],
+};
+
+const shapes: Record<MascotKind, Shape> = { cat, fox, duck, owl, chicken, cow, goat, deer, monkey, capybara };
 
 export const mascots = Object.keys(shapes) as MascotKind[];
 
