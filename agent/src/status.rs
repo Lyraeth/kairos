@@ -3,7 +3,8 @@ use std::fs::{self, File, TryLockError};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -11,6 +12,7 @@ use crate::config::{self, Config};
 use crate::control::Control;
 use crate::language::tr;
 use crate::limits::{self, Limits, Window};
+use crate::pace::{self, Outlook, Pace};
 use crate::profile::Profile;
 use crate::report::Report;
 use crate::sensors;
@@ -180,9 +182,10 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             }
         }),
     );
+    let limits = limits::current();
     row(
         tr!("Limits", "Limit"),
-        match limits::current() {
+        match limits {
             None => tr!(
                 "nothing from the Claude Code status line yet",
                 "belum ada data dari statusline Claude Code"
@@ -191,6 +194,9 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             Some(limits) => hidden(describe_limits(&limits)),
         },
     );
+    if let Some(pace) = limits.and_then(|limits| pace::current(limits.five_hour?)) {
+        row(tr!("Pace", "Laju"), describe_pace(&pace, &TimeZone::system()));
+    }
     let tokens = tokens::today();
     let used = tr!(
         "{} written, {} processed today",
@@ -315,6 +321,41 @@ fn describe_limits(limits: &Limits) -> String {
     .join(" · ")
 }
 
+fn describe_pace(pace: &Pace, zone: &TimeZone) -> String {
+    let gained = pace.gained;
+    let rise = if pace.over == SignedDuration::from_hours(1) {
+        tr!(
+            "5-hour limit +{gained}% in the last hour",
+            "limit 5 jam +{gained}% sejam terakhir"
+        )
+    } else {
+        let over = describe(Duration::try_from(pace.over).unwrap_or_default());
+
+        tr!(
+            "5-hour limit +{gained}% in the last {over}",
+            "limit 5 jam +{gained}% dalam {over} terakhir"
+        )
+    };
+
+    match pace.outlook {
+        None => rise,
+        Some(Outlook::LastsUntilReset) => {
+            tr!(
+                "{rise}, lasts until the reset at this pace",
+                "{rise}, kalau begini terus aman sampai reset"
+            )
+        }
+        Some(Outlook::RunsOutAt(at)) => {
+            let time = at.to_zoned_datetime(zone.clone()).strftime("%H:%M");
+
+            tr!(
+                "{rise}, runs out around {time} at this pace",
+                "{rise}, kalau begini terus habis sekitar {time}"
+            )
+        }
+    }
+}
+
 fn compact(count: u64) -> String {
     match count {
         0..1_000 => count.to_string(),
@@ -351,6 +392,27 @@ mod tests {
         assert_eq!(compact(999), "999");
         assert_eq!(compact(342_437), "342K");
         assert_eq!(compact(37_358_223), "37.3M");
+    }
+
+    #[test]
+    fn the_pace_tells_when_the_limit_runs_out() {
+        let pace = |minutes: i64, outlook: Option<Outlook>| Pace {
+            gained: 8,
+            over: SignedDuration::from_mins(minutes),
+            outlook,
+        };
+        let runs_out = Some(Outlook::RunsOutAt(
+            Timestamp::UNIX_EPOCH + SignedDuration::from_mins(1270),
+        ));
+
+        assert_eq!(
+            describe_pace(&pace(60, runs_out), &TimeZone::UTC),
+            "5-hour limit +8% in the last hour, runs out around 21:10 at this pace"
+        );
+        assert_eq!(
+            describe_pace(&pace(5, None), &TimeZone::UTC),
+            "5-hour limit +8% in the last 5m"
+        );
     }
 
     #[test]

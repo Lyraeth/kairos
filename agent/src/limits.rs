@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config;
 use crate::language::tr;
+use crate::pace;
 
 /// How much of the Claude subscription is used, as Claude Code last told its status line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -50,7 +51,9 @@ pub fn record() -> Result<()> {
     };
     let limits = read()?.updated(&reported, Timestamp::now())?;
 
-    replace(path()?, &limits)
+    replace(path()?, &limits)?;
+
+    limits.five_hour.map_or(Ok(()), pace::record)
 }
 
 /// Remembers the 5-hour window as it is when a prompt is sent.
@@ -128,7 +131,7 @@ impl Window {
 }
 
 /// Sessions can overlap, so each one writes its own draft before replacing the file.
-fn replace(path: PathBuf, contents: &impl Serialize) -> Result<()> {
+pub fn replace(path: PathBuf, contents: &impl Serialize) -> Result<()> {
     let draft = path.with_extension(process::id().to_string());
     config::write_private(&draft, &serde_json::to_vec(contents)?)?;
     fs::rename(draft, path)?;

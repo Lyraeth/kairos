@@ -4,6 +4,7 @@ mod editor;
 mod hooks;
 mod language;
 mod limits;
+mod pace;
 mod panel;
 mod profile;
 mod prompt;

@@ -79,7 +79,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos today on` / `kairos today off` | Show or hide how long you have been online today; hidden at first, and earlier days are never kept |
 | `kairos tokens on` / `kairos tokens off` | Show or hide how many tokens Claude Code used today, added up from its transcripts on this computer; hidden at first |
 | `kairos viewers on` / `kairos viewers off` | Show or hide how many people are watching the page, counting every open tab; hidden at first, and `kairos status` always tells you |
-| `kairos status` | Show whether the agent and server are up, and every setting |
+| `kairos status` | Show whether the agent and server are up, and every setting. It also tells you how much Claude's 5-hour limit rose in the last hour and when it would run out at that pace, which is never sent |
 | `kairos status "having coffee" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
