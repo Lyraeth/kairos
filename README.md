@@ -47,6 +47,10 @@ The server listens only on `127.0.0.1:8001`. A [Cloudflare Tunnel](https://devel
 
 Any other reverse proxy works too, but it must pass on the original `Host` header (`proxy_set_header Host $host;` in nginx). The server uses it to hide `/api` from the internet.
 
+### Add it to a phone
+
+Open the page in Chrome on Android and choose **Add to Home screen** in its menu, or in Safari on an iPhone, choose **Share** and then **Add to Home Screen**. It opens like an app, with your name and mascot, and still needs the internet. Phones can keep the old icon for a while after you change the mascot.
+
 ### Update
 
 ```shell

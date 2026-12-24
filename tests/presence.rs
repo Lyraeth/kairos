@@ -450,8 +450,14 @@ async fn every_mascot_can_be_chosen(app: Application) {
             .assert_inertia()
             .equals("presence.profile.mascot", mascot);
 
-        let image = format!("{}/public/previews/{mascot}.png", env!("CARGO_MANIFEST_DIR"));
-        assert!(std::path::Path::new(&image).exists(), "{image} is missing");
+        for image in [
+            format!("previews/{mascot}.png"),
+            format!("icons/{mascot}-192.png"),
+            format!("icons/{mascot}-512.png"),
+        ] {
+            let path = format!("{}/public/{image}", env!("CARGO_MANIFEST_DIR"));
+            assert!(std::path::Path::new(&path).exists(), "{image} is missing");
+        }
         app.get("/badge.svg").await.assert_ok().assert_see_html("<rect x=\"");
     }
 }
@@ -479,6 +485,35 @@ async fn shared_links_show_the_profile_but_not_the_activity(app: Application) {
         .meta("og:description", "Lagi ngapain sekarang? · What am I up to right now?")
         .meta("og:image", "https://status.example.com/previews/fox.png")
         .meta("twitter:card", "summary_large_image");
+}
+
+#[laravel::test(app = app_with_token)]
+async fn the_installed_app_has_the_name_and_mascot_of_the_owner(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({
+            "state": "online",
+            "note": "secret-note",
+            "profile": { "name": "Budi", "mascot": "fox" },
+        }))
+        .await
+        .assert_no_content();
+
+    app.get("/")
+        .await
+        .assert_head()
+        .link("manifest", "/site.webmanifest")
+        .link("apple-touch-icon", "/icons/fox-192.png");
+    app.get("/site.webmanifest")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "application/manifest+json")
+        .assert_header_missing("set-cookie")
+        .assert_see("Budi")
+        .assert_see("/icons/fox-512.png")
+        .assert_dont_see("secret-note");
 }
 
 #[laravel::test(app = app_with_token)]

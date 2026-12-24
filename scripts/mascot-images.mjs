@@ -1,4 +1,5 @@
 // Draws every mascot for use outside the page: an image for shared links into public/previews/,
+// home screen icons into public/icons/,
 // and the pixels of each pose, with and without a hat, for the badge into resources/mascots.json.
 // Run `node scripts/mascot-images.mjs` after adding or changing a mascot.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -11,7 +12,9 @@ import { createServer } from 'vite';
 
 const width = 1200;
 const height = 630;
-const pixel = 28;
+const previewPixel = 28;
+// Small enough to fit the middle circle that every phone keeps visible.
+const iconPixels = { 192: 7, 512: 18 };
 const poses = ['idle', 'typing', 'music', 'away', 'sleeping'];
 
 // The page's light colours, from resources/css/app.css.
@@ -38,11 +41,19 @@ try {
     const { Mascot, mascots, seasons } = await vite.ssrLoadModule('/resources/js/components/mascot.tsx');
 
     await mkdir('public/previews', { recursive: true });
+    await mkdir('public/icons', { recursive: true });
 
     const render = (kind, pose, season) => renderToStaticMarkup(createElement(Mascot, { kind, pose, season }));
     const byName = (names, describe) => Object.fromEntries(names.map((name) => [name, describe(name)]));
 
-    for (const kind of mascots) await writeFile(`public/previews/${kind}.png`, draw(render(kind, 'idle')));
+    for (const kind of mascots) {
+        const markup = render(kind, 'idle');
+
+        await writeFile(`public/previews/${kind}.png`, preview(markup));
+        for (const [size, pixel] of Object.entries(iconPixels)) {
+            await writeFile(`public/icons/${kind}-${size}.png`, icon(markup, Number(size), pixel));
+        }
+    }
 
     const badges = byName(['plain', ...seasons], (season) =>
         byName(mascots, (kind) =>
@@ -65,23 +76,39 @@ function pixelsOf(markup) {
         .replaceAll(/class="fill-([a-z-]+)"/g, 'class="$1"');
 }
 
-function draw(markup) {
-    const image = Buffer.alloc(width * height * 3);
+function preview(markup) {
+    const image = canvas(width, height, background);
 
-    fill(image, 0, 0, width, height, background);
     frame(image, 48, 48, width - 96, height - 96);
+    drawMascot(image, markup, previewPixel, (width - 16 * previewPixel) / 2, (height - 13 * previewPixel) / 2);
 
+    return png(image);
+}
+
+function icon(markup, size, pixel) {
+    const image = canvas(size, size, card);
+
+    // The drawing is 16 pixels wide and 15 high, and starts 2 above zero.
+    drawMascot(image, markup, pixel, (size - 16 * pixel) / 2, Math.round((size - 11 * pixel) / 2));
+
+    return png(image);
+}
+
+function canvas(width, height, colour) {
+    const image = { width, height, data: Buffer.alloc(width * height * 3) };
+    fill(image, 0, 0, width, height, colour);
+
+    return image;
+}
+
+function drawMascot(image, markup, pixel, left, top) {
     // The second frame of the animation comes last, and the image needs only the first.
     const [firstFrame] = markup.split('<g class="motion-safe:animate-frame-b');
     const pixels = [...firstFrame.matchAll(/<rect x="(.+?)" y="(.+?)" width="(.+?)" height="(.+?)" class="(.+?)"/g)];
-    const left = (width - 16 * pixel) / 2;
-    const top = (height - 13 * pixel) / 2;
 
     for (const [, x, y, columns, rows, className] of pixels) {
         fill(image, left + x * pixel, top + y * pixel, columns * pixel, rows * pixel, fills[className]);
     }
-
-    return png(image);
 }
 
 function frame(image, x, y, columns, rows) {
@@ -100,13 +127,13 @@ function fill(image, x, y, columns, rows, colour) {
     const line = Buffer.alloc(columns * 3, Buffer.from(colour.slice(1), 'hex'));
 
     for (let row = y; row < y + rows; row++) {
-        line.copy(image, (row * width + x) * 3);
+        line.copy(image.data, (row * image.width + x) * 3);
     }
 }
 
-function png(image) {
+function png({ width, height, data }) {
     const lines = Array.from({ length: height }, (_, row) =>
-        Buffer.concat([Buffer.of(0), image.subarray(row * width * 3, (row + 1) * width * 3)]),
+        Buffer.concat([Buffer.of(0), data.subarray(row * width * 3, (row + 1) * width * 3)]),
     );
     const header = Buffer.alloc(13);
     header.writeUInt32BE(width, 0);

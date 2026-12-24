@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
 
-use laravel::head::{Head, OgImage, OgType, TwitterCard};
+use laravel::head::{Head, Icon, Media, OgImage, OgType, TwitterCard};
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::storage::NotFound;
@@ -15,6 +15,11 @@ use tokio::sync::watch;
 const EXPIRES_AFTER_SECONDS: i64 = 90;
 const MAX_STREAMS: usize = 200;
 const PROFILE_FILE: &str = "profile.json";
+
+pub const DESCRIPTION: &str = "Lagi ngapain sekarang? · What am I up to right now?";
+/// The page's light and dark backgrounds, from `resources/css/app.css`.
+pub const BACKGROUND: &str = "#fafafa";
+const DARK_BACKGROUND: &str = "#111111";
 
 /// The latest report, kept in memory only so no history is ever stored. Only the profile is saved to disk.
 pub struct CurrentPresence {
@@ -246,12 +251,16 @@ impl From<&Profile> for Head {
 
         Head::new()
             .exact_title(&profile.name)
-            .description("Lagi ngapain sekarang? · What am I up to right now?")
+            .description(DESCRIPTION)
             .canonical_url(format!("{address}/"))
             .og_type(OgType::Website)
             .og_site_name("Kairos")
             .og_image(OgImage::new(format!("{address}{}", profile.mascot.preview_image())).size(1200, 630))
             .twitter_card(TwitterCard::SummaryLargeImage)
+            .manifest("/site.webmanifest")
+            .apple_touch_icon(Icon::new(profile.mascot.icon(192)).sizes("192x192"))
+            .theme_color(BACKGROUND)
+            .theme_color_for(Media::Dark, DARK_BACKGROUND)
     }
 }
 
@@ -274,6 +283,11 @@ impl Mascot {
     /// Drawn by `scripts/mascot-images.mjs`.
     pub fn preview_image(self) -> String {
         format!("/previews/{}.png", self.id())
+    }
+
+    /// The square icon for home screens, in 192 or 512 pixels. Also drawn by `scripts/mascot-images.mjs`.
+    pub fn icon(self, size: u32) -> String {
+        format!("/icons/{}-{size}.png", self.id())
     }
 
     /// The name used in reports and files.
