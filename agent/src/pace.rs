@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::config;
 use crate::limits::{self, Window};
 
-const WINDOW_LENGTH: SignedDuration = SignedDuration::from_hours(5);
+pub const WINDOW_LENGTH: SignedDuration = SignedDuration::from_hours(5);
 const LOOKS_BACK: SignedDuration = SignedDuration::from_hours(1);
 /// A shorter stretch says too little about what comes next.
 const ESTIMATES_AFTER: SignedDuration = SignedDuration::from_mins(10);
@@ -55,6 +55,17 @@ pub fn record(window: Window) -> Result<()> {
 /// The pace of a running window, or `None` when it has not risen lately.
 pub fn current(window: Window) -> Option<Pace> {
     read()?.pace(window, Timestamp::now())
+}
+
+/// When a running window rose and to what percentage, oldest first.
+pub fn rises(window: Window) -> Vec<(Timestamp, u8)> {
+    read()
+        .filter(|history| history.covers(window, Timestamp::now()))
+        .map_or_else(Vec::new, |history| {
+            let rises = history.points.iter().map(|point| (point.at, point.used_percentage));
+
+            rises.collect()
+        })
 }
 
 impl History {

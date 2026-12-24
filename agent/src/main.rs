@@ -1,5 +1,6 @@
 mod config;
 mod control;
+mod dashboard;
 mod editor;
 mod hooks;
 mod language;
@@ -129,6 +130,8 @@ enum Command {
     Editor,
     /// Open the settings page, only for this computer
     Web,
+    /// Watch your stats live in this terminal
+    Dashboard,
     /// Print exactly what is being sent
     Preview,
 }
@@ -294,6 +297,7 @@ fn main() -> Result<()> {
         }
         Command::Editor => editor::record(),
         Command::Web => web::serve(),
+        Command::Dashboard => dashboard::show(),
         Command::Preview => {
             let control = Control::load()?;
             let report = Report::collect(&control, &Config::load()?);
@@ -546,12 +550,7 @@ fn change(apply: impl FnOnce(&mut Control)) -> Result<()> {
         Ok(())
     })?;
 
-    send(&control).with_context(|| {
-        tr!(
-            "saved, but the server could not be reached",
-            "perubahan tersimpan, tapi server belum bisa dihubungi"
-        )
-    })?;
+    send_saved(&control)?;
     println!("{}", tr!("Saved and sent.", "Tersimpan dan terkirim."));
     remind_if_paused(&control);
 
@@ -565,6 +564,16 @@ fn save(apply: impl FnOnce(&mut Control) -> Result<()>) -> Result<Control> {
     control.save()?;
 
     Ok(control)
+}
+
+/// Sends a change that was just saved, and says so when that fails.
+fn send_saved(control: &Control) -> Result<()> {
+    send(control).with_context(|| {
+        tr!(
+            "saved, but the server could not be reached",
+            "perubahan tersimpan, tapi server belum bisa dihubungi"
+        )
+    })
 }
 
 fn send(control: &Control) -> Result<()> {

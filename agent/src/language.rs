@@ -108,6 +108,7 @@ fn indonesian(help: &str) -> Option<&'static str> {
         "Where the kairos repository is, if it was moved" => "Lokasi repo kairos, kalau sudah dipindah",
         "Update without asking" => "Langsung perbarui tanpa bertanya",
         "Open the settings page, only for this computer" => "Buka halaman pengaturan, hanya untuk laptop ini",
+        "Watch your stats live in this terminal" => "Pantau semua statistik langsung di terminal ini",
         "Print exactly what is being sent" => "Tampilkan persis data yang dikirim saat ini",
         "Allow a folder, this one by default" => "Izinkan sebuah folder, bawaannya folder ini",
         "The name to show, the folder's by default" => "Nama yang tampil, bawaannya nama folder",

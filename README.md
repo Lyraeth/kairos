@@ -89,6 +89,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos codex install` / `uninstall` | The same for the Codex hooks |
 | `kairos update` | Get the newest version, and build and install it; `--yes` skips the question |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
+| `kairos dashboard` | Watch your limits, a chart of the 5-hour window, and the rest of your stats live in the terminal, with `p` to pause and `q` to quit |
 | `kairos preview` | Print exactly what is being sent |
 
 ## Badge

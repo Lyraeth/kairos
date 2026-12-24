@@ -80,16 +80,6 @@ impl Delivery {
 
 pub fn print(control: &Control, config: &Config) -> Result<()> {
     let running = RunningAgent::exists()?;
-    let now = SystemTime::now();
-    let note = control.note.as_ref().and_then(|note| {
-        let text = note.text_at(now)?;
-
-        Some(match note.remaining_at(now) {
-            Some(left) => tr!("{text} (disappears in {})", "{text} (hilang dalam {})"; describe(left)),
-            None => text.to_string(),
-        })
-    });
-
     let hidden = |value: String| tr!("{value} (private, not sent)", "{value} (privat, tidak dikirim)");
     let nothing = || tr!("none", "tidak ada");
 
@@ -165,23 +155,7 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             },
         },
     );
-    row(
-        "AI",
-        sessions::active().first().map_or_else(nothing, |session| {
-            let tool = session.tool.name();
-            let project = control
-                .project_name(&session.project)
-                .map_or_else(|| tr!("private project", "project privat"), Into::into);
-
-            match session.activity {
-                Activity::Working => tr!("{tool} is working on {project}", "{tool} lagi kerja di {project}"),
-                Activity::Waiting => tr!(
-                    "{tool} is waiting for an answer in {project}",
-                    "{tool} nunggu jawaban di {project}"
-                ),
-            }
-        }),
-    );
+    row("AI", describe_ai(control).unwrap_or_else(nothing));
     let limits = limits::current();
     row(
         tr!("Limits", "Limit"),
@@ -226,13 +200,42 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             Ok(count) => describe_viewers(control, count),
         },
     );
-    row(tr!("Message", "Pesan"), note.unwrap_or_else(nothing));
+    row(tr!("Message", "Pesan"), describe_note(control).unwrap_or_else(nothing));
     row(tr!("Shown as", "Tampil"), visible_state(running, control, config));
 
     Ok(())
 }
 
-fn visible_state(running: bool, control: &Control, config: &Config) -> String {
+pub fn describe_note(control: &Control) -> Option<String> {
+    let now = SystemTime::now();
+    let note = control.note.as_ref()?;
+    let text = note.text_at(now)?;
+
+    Some(match note.remaining_at(now) {
+        Some(left) => tr!("{text} (disappears in {})", "{text} (hilang dalam {})"; describe(left)),
+        None => text.to_string(),
+    })
+}
+
+/// What the AI session on the page is doing.
+pub fn describe_ai(control: &Control) -> Option<String> {
+    let sessions = sessions::active();
+    let session = sessions.first()?;
+    let tool = session.tool.name();
+    let project = control
+        .project_name(&session.project)
+        .map_or_else(|| tr!("private project", "project privat"), Into::into);
+
+    Some(match session.activity {
+        Activity::Working => tr!("{tool} is working on {project}", "{tool} lagi kerja di {project}"),
+        Activity::Waiting => tr!(
+            "{tool} is waiting for an answer in {project}",
+            "{tool} nunggu jawaban di {project}"
+        ),
+    })
+}
+
+pub fn visible_state(running: bool, control: &Control, config: &Config) -> String {
     if !running || control.paused {
         return "offline".into();
     }
@@ -251,7 +254,7 @@ fn row(label: impl Display, value: impl Display) {
     println!("{label:<11}{value}");
 }
 
-fn server_is_up(config: &Config) -> bool {
+pub fn server_is_up(config: &Config) -> bool {
     client()
         .get(format!("{}/up", config.server.trim_end_matches('/')))
         .call()
@@ -259,7 +262,7 @@ fn server_is_up(config: &Config) -> bool {
 }
 
 /// How many tabs follow the page live.
-fn viewers(config: &Config) -> Result<usize> {
+pub fn viewers(config: &Config) -> Result<usize> {
     #[derive(Deserialize)]
     struct Answer {
         viewers: usize,
@@ -321,7 +324,7 @@ fn describe_limits(limits: &Limits) -> String {
     .join(" · ")
 }
 
-fn describe_pace(pace: &Pace, zone: &TimeZone) -> String {
+pub fn describe_pace(pace: &Pace, zone: &TimeZone) -> String {
     let gained = pace.gained;
     let rise = if pace.over == SignedDuration::from_hours(1) {
         tr!(
@@ -356,7 +359,7 @@ fn describe_pace(pace: &Pace, zone: &TimeZone) -> String {
     }
 }
 
-fn compact(count: u64) -> String {
+pub fn compact(count: u64) -> String {
     match count {
         0..1_000 => count.to_string(),
         1_000..1_000_000 => tr!("{}K", "{} rb"; count / 1_000),
@@ -364,7 +367,7 @@ fn compact(count: u64) -> String {
     }
 }
 
-fn describe(duration: Duration) -> String {
+pub fn describe(duration: Duration) -> String {
     let seconds = duration.as_secs();
 
     match (seconds / 3600, seconds / 60 % 60) {
