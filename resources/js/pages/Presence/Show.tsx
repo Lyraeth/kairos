@@ -294,17 +294,24 @@ function Footer({ connection, viewers }: { connection: Connection; viewers: numb
                 {viewers !== null && <span className="tabular-nums">· {text.viewers(viewers)}</span>}
             </span>
             <span className="flex items-center gap-4">
-                <a
-                    href="https://github.com/Lyraeth/kairos"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="py-1 underline decoration-border underline-offset-4 outline-ring hover:text-foreground hover:decoration-current focus-visible:outline-2"
-                >
-                    {text.madeWith}
-                </a>
+                <FooterLink href="https://github.com/Lyraeth/kairos">{text.madeWith}</FooterLink>
+                <FooterLink href="https://github.com/Lyraeth/kairos/issues">{text.feedback}</FooterLink>
                 <LanguageSwitch />
             </span>
         </footer>
+    );
+}
+
+function FooterLink({ href, children }: { href: string; children: ReactNode }) {
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className="py-1 underline decoration-border underline-offset-4 outline-ring hover:text-foreground hover:decoration-current focus-visible:outline-2"
+        >
+            {children}
+        </a>
     );
 }
 

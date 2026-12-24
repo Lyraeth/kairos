@@ -38,6 +38,7 @@ export interface Text {
     headline: (presence: Presence) => string;
     errorMessage: (status: number) => string;
     madeWith: string;
+    feedback: string;
     chooseLanguage: string;
     greetMascot: string;
     /** Lines stay under about 36 characters, so they fit on one row on a phone. */
@@ -97,6 +98,7 @@ const id: Text = {
         return status >= 500 ? 'Ada yang rusak di server.' : 'Permintaannya nggak bisa diproses.';
     },
     madeWith: 'dibuat dengan kairos',
+    feedback: 'masukan',
     chooseLanguage: 'Pilih bahasa',
     greetMascot: 'Sapa mascot',
     mascotLines: {
@@ -178,6 +180,7 @@ const en: Text = {
         return status >= 500 ? 'Something broke on the server.' : "This request couldn't be processed.";
     },
     madeWith: 'made with kairos',
+    feedback: 'feedback',
     chooseLanguage: 'Choose a language',
     greetMascot: 'Greet the mascot',
     mascotLines: {
