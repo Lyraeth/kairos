@@ -4,8 +4,8 @@ import { flushSync } from 'react-dom';
 import { useText } from '@/components/language';
 import { Mascot, type Pose } from '@/components/mascot';
 import { Fade } from '@/components/motion';
+import { linesFor, repliesFor } from '@/lib/mascot-lines';
 import { speak } from '@/lib/mascot-voice';
-import type { Text, Topic } from '@/lib/text';
 import type { MascotKind, Presence, Season } from '@/types/presence';
 
 const lineMilliseconds = 12_000;
@@ -126,38 +126,4 @@ function BubbleTail() {
             <path d="M1 0h6v1h-2v2h-2v2h-2z" className="fill-card" />
         </svg>
     );
-}
-
-/** Takes turns between everything going on, so no topic is repeated while another one waits. */
-function linesFor(text: Text, presence: Presence, season: Season | null, viewers: number | null) {
-    const topics = topicsFor(presence);
-    if (presence.state !== 'offline' && viewers !== null && viewers > 1) topics.push('crowd');
-
-    const { state, app } = presence;
-    const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
-
-    const seasonLines = state !== 'offline' && season ? text.mascotSeasonLines[season] : [];
-
-    return [
-        ...seasonLines.slice(0, 1),
-        ...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => text.mascotLines[topic][round])),
-        ...appLines,
-        ...seasonLines.slice(1),
-    ];
-}
-
-function topicsFor({ state, coding, claude, music }: Presence): Topic[] {
-    if (state === 'offline') return ['asleep'];
-    if (state === 'away') return ['away'];
-
-    const topics: Topic[] = [];
-    if (claude) topics.push(claude.activity === 'waiting' ? 'waiting' : 'supervising');
-    if (coding) topics.push('coding');
-    if (music) topics.push(coding ? 'codingToMusic' : 'music');
-
-    return topics.length > 0 ? topics : ['idle'];
-}
-
-function repliesFor(text: Text, mascot: MascotKind, isAsleep: boolean) {
-    return isAsleep ? text.mascotSleepyReplies : text.mascotReplies(text.mascotCries[mascot]);
 }

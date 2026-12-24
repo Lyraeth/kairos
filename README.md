@@ -142,7 +142,7 @@ npm run dev
 
 It runs on port 8000, next to the installed one on 8001, and shows sample pages at `/preview/claude`. The agent sends to one server at a time: change `server` in its `config.toml`, then run `kairos stop` and `kairos start`.
 
-Run the tests with `cargo test`, both here and in `agent/`.
+Run the tests with `cargo test`, both here and in `agent/`, and `npm test` for the page.
 
 ## License
 
