@@ -103,6 +103,7 @@ fn indonesian(help: &str) -> Option<&'static str> {
         "Choose which projects may be named" => "Atur project yang namanya boleh tampil",
         "Choose which apps may be shown" => "Atur aplikasi yang boleh tampil",
         "Add or remove the Claude Code hooks" => "Pasang atau lepas hook di Claude Code",
+        "Add or remove the Codex hooks" => "Pasang atau lepas hook di Codex",
         "Get the newest version, and build and install it" => "Ambil versi terbaru, lalu build dan pasang",
         "Where the kairos repository is, if it was moved" => "Lokasi repo kairos, kalau sudah dipindah",
         "Update without asking" => "Langsung perbarui tanpa bertanya",

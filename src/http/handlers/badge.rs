@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::view::{Html, View};
 use serde::{Deserialize, Serialize};
 
-use crate::presence::{ClaudeActivity, CurrentPresence, Presence, Season, State};
+use crate::presence::{Activity, CurrentPresence, Presence, Season, State};
 
 const TEXT_START: usize = 58;
 const PADDING: usize = 14;
@@ -47,23 +47,29 @@ pub async fn show(current: Inject<CurrentPresence>, Query(appearance): Query<App
         .and_then(|mascots| mascots.get(&profile.mascot.id())?.get(pose(&presence)))
         .cloned()
         .unwrap_or_default();
-    let width = TEXT_START + text_width(&name).max(text_width(status)) + PADDING;
+    let width = TEXT_START + text_width(&name).max(text_width(&status)) + PADDING;
 
     view("badge", data! { name, status, width })
         .with_html("mascot", Html::raw(mascot))
         .with_headers([("content-type", "image/svg+xml"), ("cache-control", "no-store")])
 }
 
-fn status(presence: &Presence, language: Language) -> &'static str {
-    let is_claude_working = presence
+fn status(presence: &Presence, language: Language) -> String {
+    let working_ai = presence
         .claude
         .as_ref()
-        .is_some_and(|claude| matches!(claude.activity, ClaudeActivity::Working));
+        .filter(|ai| matches!(ai.activity, Activity::Working));
+
+    if let (State::Online, Some(ai)) = (presence.state, working_ai) {
+        return match language {
+            Language::En => format!("working with {}", ai.tool.name()),
+            Language::Id => format!("kerja bareng {}", ai.tool.name()),
+        };
+    }
 
     let (english, indonesian) = match presence.state {
         State::Offline => ("offline", "offline"),
         State::Away => ("away for a bit", "pergi sebentar"),
-        State::Online if is_claude_working => ("working with Claude", "kerja bareng Claude"),
         State::Online if presence.coding.is_some() => ("coding", "lagi ngoding"),
         State::Online if presence.music.is_some() => ("listening to music", "lagi dengerin musik"),
         State::Online => ("online", "online"),
@@ -73,6 +79,7 @@ fn status(presence: &Presence, language: Language) -> &'static str {
         Language::En => english,
         Language::Id => indonesian,
     }
+    .into()
 }
 
 /// Matches the pose the mascot has on the page.

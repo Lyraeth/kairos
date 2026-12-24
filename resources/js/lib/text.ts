@@ -1,4 +1,4 @@
-import type { MascotKind, Presence, Season } from '@/types/presence';
+import type { MascotKind, Presence, Season, Tool } from '@/types/presence';
 
 export type Language = 'id' | 'en';
 
@@ -15,7 +15,9 @@ export type Topic =
 
 export type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
-type Rows = 'coding' | 'claude' | 'limits' | 'tokens' | 'music' | 'app';
+type Rows = 'coding' | 'limits' | 'tokens' | 'music' | 'app';
+
+export const toolNames: Record<Tool, string> = { claude: 'Claude', codex: 'Codex' };
 
 export interface Text {
     states: Record<Presence['state'], string>;
@@ -42,7 +44,7 @@ export interface Text {
     chooseLanguage: string;
     greetMascot: string;
     /** Lines stay under about 36 characters, so they fit on one row on a phone. */
-    mascotLines: Record<Topic, [string, string, string]>;
+    mascotLines: (ai: string) => Record<Topic, [string, string, string]>;
     mascotAppLine: (app: string) => string;
     mascotSeasonLines: Record<Season, string[]>;
     mascotCries: Record<MascotKind, string>;
@@ -61,7 +63,6 @@ const id: Text = {
     viewers: (count) => `${count} lagi liat`,
     rows: {
         coding: 'Ngoding',
-        claude: 'Claude',
         limits: 'Limit Claude',
         tokens: 'Token Claude',
         music: 'Musik',
@@ -82,9 +83,13 @@ const id: Text = {
     headline: ({ state, coding, claude, music, app }) => {
         if (state === 'offline') return 'Lagi nggak di depan laptop.';
         if (state === 'away')
-            return claude?.activity === 'working' ? 'Pergi sebentar, Claude masih kerja.' : 'Pergi sebentar.';
+            return claude?.activity === 'working'
+                ? `Pergi sebentar, ${toolNames[claude.tool]} masih kerja.`
+                : 'Pergi sebentar.';
 
-        const activity = coding ? `ngoding${claude ? ' bareng Claude' : ''}` : app && `buka ${app.name}`;
+        const activity = coding
+            ? `ngoding${claude ? ` bareng ${toolNames[claude.tool]}` : ''}`
+            : app && `buka ${app.name}`;
 
         if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
         return music ? 'Lagi dengerin musik.' : 'Lagi di depan laptop.';
@@ -101,17 +106,17 @@ const id: Text = {
     feedback: 'masukan',
     chooseLanguage: 'Pilih bahasa',
     greetMascot: 'Sapa mascot',
-    mascotLines: {
+    mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
         away: ['bentar, dia lagi keluar', 'gua yang jaga laptopnya', 'kopinya masih anget, bentar lagi'],
-        waiting: ['eh, Claude nungguin tuh', 'Claude nanya, belum dijawab', 'halo? Claude butuh jawaban nih'],
-        supervising: ['Claude yang ngetik, gua ngawasin', 'gua mandornya di sini', 'Claude kerja, gua yang capek'],
+        waiting: [`eh, ${ai} nungguin tuh`, `${ai} nanya, belum dijawab`, `halo? ${ai} butuh jawaban nih`],
+        supervising: [`${ai} yang ngetik, gua ngawasin`, 'gua mandornya di sini', `${ai} kerja, gua yang capek`],
         coding: ['satu bug lagi, janji', 'di laptop gua jalan kok', 'jangan diajak ngobrol, lagi fokus'],
         codingToMusic: ['ngoding pake backsound, mantap', 'bug-nya ikut goyang', 'ngetiknya ngikutin beat'],
         music: ['volumenya naikin dikit', 'lagu ini enak juga', 'gua goyang dikit, jangan liat'],
         crowd: ['eh, rame nih', 'banyak yang ngintip, gua jadi malu', 'ssst, kita lagi ditonton'],
         idle: ['lagi santai aja', 'klik gua kalau berani', 'enaknya ngapain ya'],
-    },
+    }),
     mascotAppLine: (app) => `${app} mulu dari tadi`,
     mascotSeasonLines: {
         christmas: ['topinya kegedean dikit', 'kadonya boleh taruh di sini', 'jangan deploy pas liburan ya'],
@@ -144,7 +149,6 @@ const en: Text = {
     viewers: (count) => `${count} watching`,
     rows: {
         coding: 'Coding',
-        claude: 'Claude',
         limits: 'Claude limits',
         tokens: 'Claude tokens',
         music: 'Music',
@@ -165,9 +169,13 @@ const en: Text = {
     headline: ({ state, coding, claude, music, app }) => {
         if (state === 'offline') return 'Not at the laptop right now.';
         if (state === 'away')
-            return claude?.activity === 'working' ? 'Away for a bit, Claude is still working.' : 'Away for a bit.';
+            return claude?.activity === 'working'
+                ? `Away for a bit, ${toolNames[claude.tool]} is still working.`
+                : 'Away for a bit.';
 
-        const activity = coding ? `Coding${claude ? ' with Claude' : ''}` : app && `Using ${app.name}`;
+        const activity = coding
+            ? `Coding${claude ? ` with ${toolNames[claude.tool]}` : ''}`
+            : app && `Using ${app.name}`;
 
         if (activity) return `${activity}${music ? ' while listening to music' : ''}.`;
         return music ? 'Listening to music.' : 'At the laptop.';
@@ -184,17 +192,17 @@ const en: Text = {
     feedback: 'feedback',
     chooseLanguage: 'Choose a language',
     greetMascot: 'Greet the mascot',
-    mascotLines: {
+    mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', "zzz... don't deploy yet..."],
         away: ['back soon, probably', "I'm guarding the laptop", 'the coffee is still warm'],
-        waiting: ['psst, Claude is waiting', 'Claude asked something', 'hello? Claude needs an answer'],
-        supervising: ['Claude types, I supervise', "I'm the manager here", 'Claude works, I get tired'],
+        waiting: [`psst, ${ai} is waiting`, `${ai} asked something`, `hello? ${ai} needs an answer`],
+        supervising: [`${ai} types, I supervise`, "I'm the manager here", `${ai} works, I get tired`],
         coding: ['one more bug, promise', 'it works on my laptop', 'shh, deep focus'],
         codingToMusic: ['coding with a soundtrack, nice', 'even the bugs are dancing', 'typing to the beat'],
         music: ['turn it up a little', 'this one is pretty good', "I'm dancing, don't look"],
         crowd: ['oh, we have company', "so many eyes, I'm shy", 'psst, we are being watched'],
         idle: ['just chilling', 'click me if you dare', 'what should we do now'],
-    },
+    }),
     mascotAppLine: (app) => `${app} again, huh`,
     mascotSeasonLines: {
         christmas: ['this hat is a bit big', 'presents go right here', 'no deploys over the holidays'],

@@ -5,7 +5,8 @@ import { app, claude, coding, music, presence } from '@/lib/sample-presence';
 import { texts } from '@/lib/text';
 
 const text = texts.en;
-const { mascotLines, mascotSeasonLines } = text;
+const { mascotSeasonLines } = text;
+const mascotLines = text.mascotLines('Claude');
 
 test('an idle mascot just chats', () => {
     expect(linesFor(text, presence(), null, null)).toEqual(mascotLines.idle);
@@ -22,6 +23,13 @@ test('topics take turns', () => {
         mascotLines.waiting[2],
         mascotLines.coding[2],
     ]);
+});
+
+test('the mascot names the AI at work', () => {
+    const lines = linesFor(text, presence({ claude: claude('working', 'codex') }), null, null);
+
+    expect(lines).toContain('Codex types, I supervise');
+    expect(lines.join()).not.toContain('Claude');
 });
 
 test('music sounds different while coding', () => {

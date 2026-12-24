@@ -3,6 +3,9 @@ export type MascotKind = 'cat' | 'fox' | 'duck' | 'owl' | 'chicken' | 'cow' | 'g
 /** Dresses the mascot up for a few days. */
 export type Season = 'christmas' | 'newyear';
 
+/** The AI coding tools that can report what they are doing. */
+export type Tool = 'claude' | 'codex';
+
 export interface LimitWindow {
     used_percentage: number;
     resets_at: string;
@@ -20,7 +23,8 @@ export interface Presence {
         language: string | null;
         since: string;
     } | null;
-    claude: { activity: 'working' | 'waiting'; project: string | null; since: string } | null;
+    /** The AI at work, whichever tool it is. */
+    claude: { tool: Tool; activity: 'working' | 'waiting'; project: string | null; since: string } | null;
     limits: { five_hour: LimitWindow | null; seven_day: LimitWindow | null } | null;
     tokens_today: { written: number; processed: number } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;

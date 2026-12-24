@@ -6,7 +6,6 @@ use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
 use serde::Deserialize;
 
-use crate::claude::{self, Activity};
 use crate::config::{self, Config};
 use crate::control::Control;
 use crate::language::tr;
@@ -14,6 +13,7 @@ use crate::limits::{self, Limits, Window};
 use crate::profile::Profile;
 use crate::report::Report;
 use crate::sensors;
+use crate::sessions::{self, Activity};
 use crate::today::OnlineToday;
 use crate::tokens;
 
@@ -163,15 +163,19 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
         },
     );
     row(
-        "Claude",
-        claude::sessions().first().map_or_else(nothing, |session| {
+        "AI",
+        sessions::active().first().map_or_else(nothing, |session| {
+            let tool = session.tool.name();
             let project = control
                 .project_name(&session.project)
                 .map_or_else(|| tr!("private project", "project privat"), Into::into);
 
             match session.activity {
-                Activity::Working => tr!("working on {project}", "lagi kerja di {project}"),
-                Activity::Waiting => tr!("waiting for an answer in {project}", "nunggu jawaban di {project}"),
+                Activity::Working => tr!("{tool} is working on {project}", "{tool} lagi kerja di {project}"),
+                Activity::Waiting => tr!(
+                    "{tool} is waiting for an answer in {project}",
+                    "{tool} nunggu jawaban di {project}"
+                ),
             }
         }),
     );

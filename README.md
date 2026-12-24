@@ -1,12 +1,12 @@
 # Kairos
 
-A small public page that shows what you are doing right now: coding, working with Claude, or listening to music. A pixel mascot keeps you company.
+A small public page that shows what you are doing right now: coding, working with Claude or Codex, or listening to music. A pixel mascot keeps you company.
 
 <p align="center"><img src="docs/screenshot.png" width="560" alt="A Kairos page with a pixel fox, showing the current project, Claude activity, music, and focused app"></p>
 
 You host it yourself. An agent on your computer reads what is going on and sends it to your own server, and only the current status is kept, never a history.
 
-- File names, window titles, and Claude prompts are never sent.
+- File names, window titles, and prompts are never sent.
 - A project shows as private until you allow its name.
 - Claude limits, tokens used, time online, and the viewer count are hidden until you switch them on.
 - The page, the commands, and the settings page are in English and Indonesian.
@@ -86,6 +86,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
 | `kairos claude install` / `uninstall` | Add or remove the Claude Code hooks, after showing the changes; `--yes` skips the question |
+| `kairos codex install` / `uninstall` | The same for the Codex hooks |
 | `kairos update` | Get the newest version, and build and install it; `--yes` skips the question |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos preview` | Print exactly what is being sent |
@@ -115,6 +116,18 @@ It also records Claude's 5-hour and weekly limits through the status line, keepi
 ```shell
 input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line
 ```
+
+## Codex
+
+To show Codex activity, run:
+
+```shell
+kairos codex install
+```
+
+It adds hooks to `~/.codex/hooks.json` with the same care, and `kairos codex uninstall` removes them. Codex skips new hooks until you trust them, so open Codex afterwards, run `/hooks`, and trust the ones from kairos. Do it again if Codex asks after they change.
+
+The limits and tokens on the page are still only Claude's. When several sessions are active, the page shows one of them, and one that is working goes before one that waits.
 
 ## Extensions
 

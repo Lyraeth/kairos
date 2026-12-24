@@ -6,11 +6,11 @@ use anyhow::{Context, Result, ensure};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
-use crate::claude;
 use crate::language::tr;
 use crate::prompt::confirm;
+use crate::sessions::Tool;
 
-const EVENTS: [&str; 8] = [
+const CLAUDE_EVENTS: [&str; 8] = [
     "UserPromptSubmit",
     "PostToolUse",
     "PostToolUseFailure",
@@ -20,8 +20,61 @@ const EVENTS: [&str; 8] = [
     "Interrupt",
     "SessionEnd",
 ];
+const CODEX_EVENTS: [&str; 6] = [
+    "UserPromptSubmit",
+    "PostToolUse",
+    "PermissionRequest",
+    "Stop",
+    "Interrupt",
+    "SessionEnd",
+];
 
-/// Claude Code's own settings file, edited without touching anything kairos did not add.
+impl Tool {
+    fn events(self) -> &'static [&'static str] {
+        match self {
+            Self::Claude => &CLAUDE_EVENTS,
+            Self::Codex => &CODEX_EVENTS,
+        }
+    }
+
+    fn settings_file(self) -> &'static str {
+        match self {
+            Self::Claude => "settings.json",
+            Self::Codex => "hooks.json",
+        }
+    }
+
+    fn hook(self, executable: &str) -> Value {
+        match self {
+            Self::Claude => json!({ "type": "command", "command": executable, "args": ["hook"], "timeout": 5 }),
+            // Codex takes a shell command, and allows some events no more than 3 seconds.
+            Self::Codex => {
+                json!({ "type": "command", "command": format!("{} hook codex", quoted(executable)), "timeout": 3 })
+            }
+        }
+    }
+
+    /// Also recognises hooks written by hand as one shell command.
+    fn is_kairos_hook(self, handler: &Value) -> bool {
+        let Some(command) = handler["command"].as_str() else {
+            return false;
+        };
+        let suffix = match self {
+            Self::Claude => " hook",
+            Self::Codex => " hook codex",
+        };
+
+        match handler["args"].as_array() {
+            Some(arguments) => self == Self::Claude && is_kairos(command) && *arguments == ["hook"],
+            None => command
+                .trim()
+                .strip_suffix(suffix)
+                .is_some_and(|program| is_kairos(program.trim_matches(['\'', '"']))),
+        }
+    }
+}
+
+/// The tool's own settings file, edited without touching anything kairos did not add.
 struct SettingsFile {
     path: PathBuf,
     /// `None` while the file does not exist.
@@ -35,18 +88,23 @@ enum StatusLine {
     AlreadyRecords,
     /// Someone else's, which only its owner can extend safely.
     Foreign,
+    /// The tool has none that kairos can use.
+    Unsupported,
 }
 
-/// Adds the hooks and, when there is no status line yet, one that records the limits.
-pub fn install(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl Write) -> Result<()> {
-    let mut file = SettingsFile::open()?;
+/// Adds the hooks and, when Claude Code has no status line yet, one that records the limits.
+pub fn install(tool: Tool, is_confirmed: bool, input: &mut impl BufRead, output: &mut impl Write) -> Result<()> {
+    let mut file = SettingsFile::open(tool)?;
     let executable = env::current_exe()?;
     let executable = executable
         .to_str()
         .with_context(|| tr!("kairos's location is not UTF-8", "lokasi kairos bukan UTF-8"))?;
 
-    let added = add_hooks(&mut file.settings, executable)?;
-    let status_line = add_status_line(&mut file.settings, executable);
+    let added = add_hooks(&mut file.settings, tool, executable)?;
+    let status_line = match tool {
+        Tool::Claude => add_status_line(&mut file.settings, executable),
+        Tool::Codex => StatusLine::Unsupported,
+    };
 
     if added.is_empty() && status_line != StatusLine::Added {
         writeln!(
@@ -69,7 +127,7 @@ pub fn install(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl W
                 "{}",
                 tr!("\nHooks for {}:", "\nHook untuk {}:"; added.join(", "))
             )?;
-            writeln!(output, "  {}", hook(executable))?;
+            writeln!(output, "  {}", tool.hook(executable))?;
         }
         if status_line == StatusLine::Added {
             writeln!(
@@ -103,10 +161,16 @@ pub fn install(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl W
         writeln!(
             output,
             "{}",
-            tr!(
-                "Installed. If Claude Code does not notice, restart it.",
-                "Terpasang. Kalau belum terbaca, buka ulang Claude Code."
-            )
+            match tool {
+                Tool::Claude => tr!(
+                    "Installed. If Claude Code does not notice, restart it.",
+                    "Terpasang. Kalau belum terbaca, buka ulang Claude Code."
+                ),
+                Tool::Codex => tr!(
+                    "Installed. Now open Codex, run /hooks, and trust them. Codex skips them until you do.",
+                    "Terpasang. Sekarang buka Codex, jalankan /hooks, lalu percayai hook-nya. Sebelum itu Codex melewatinya."
+                ),
+            }
         )?;
     }
 
@@ -126,10 +190,10 @@ pub fn install(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl W
 }
 
 /// Removes what `install` added, wherever kairos was installed at the time.
-pub fn uninstall(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl Write) -> Result<()> {
-    let mut file = SettingsFile::open()?;
-    let removed = remove_hooks(&mut file.settings)?;
-    let removes_status_line = status_line_command(&file.settings).is_some_and(only_records);
+pub fn uninstall(tool: Tool, is_confirmed: bool, input: &mut impl BufRead, output: &mut impl Write) -> Result<()> {
+    let mut file = SettingsFile::open(tool)?;
+    let removed = remove_hooks(&mut file.settings, tool)?;
+    let removes_status_line = tool == Tool::Claude && status_line_command(&file.settings).is_some_and(only_records);
 
     if removes_status_line {
         file.settings.shift_remove("statusLine");
@@ -180,7 +244,7 @@ pub fn uninstall(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl
         writeln!(output, "{}", tr!("Removed.", "Sudah dihapus."))?;
     }
 
-    if status_line_command(&file.settings).is_some_and(records) {
+    if tool == Tool::Claude && status_line_command(&file.settings).is_some_and(records) {
         writeln!(
             output,
             "{}",
@@ -195,8 +259,8 @@ pub fn uninstall(is_confirmed: bool, input: &mut impl BufRead, output: &mut impl
 }
 
 impl SettingsFile {
-    fn open() -> Result<Self> {
-        let path = claude::home()?.join("settings.json");
+    fn open(tool: Tool) -> Result<Self> {
+        let path = tool.home()?.join(tool.settings_file());
         // Dotfiles are often symlinked, and replacing the link would detach them...
         let path = fs::canonicalize(&path).unwrap_or(path);
         let contents = read(&path)?;
@@ -218,12 +282,11 @@ impl SettingsFile {
             read(&self.path)? == self.contents,
             tr!("{} has just changed, please run this again", "{} baru saja berubah, coba jalankan lagi"; self.path.display())
         );
-        fs::create_dir_all(self.path.parent().with_context(|| {
-            tr!(
-                "Claude Code's folder was not found",
-                "folder Claude Code tidak ditemukan"
-            )
-        })?)?;
+        fs::create_dir_all(
+            self.path
+                .parent()
+                .with_context(|| tr!("the settings folder was not found", "folder pengaturan tidak ditemukan"))?,
+        )?;
 
         let draft = self.path.with_extension(format!("json.{}", process::id()));
         if self.contents.is_some() {
@@ -255,38 +318,40 @@ fn read(path: &Path) -> Result<Option<String>> {
 }
 
 /// Returns the events that had no kairos hook yet.
-fn add_hooks(settings: &mut Map<String, Value>, executable: &str) -> Result<Vec<&'static str>> {
+fn add_hooks(settings: &mut Map<String, Value>, tool: Tool, executable: &str) -> Result<Vec<&'static str>> {
     let hooks = settings
         .entry("hooks")
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .with_context(|| {
             tr!(
-                "`hooks` in settings.json is not an object, so nothing was changed",
-                "`hooks` di settings.json bukan objek, jadi tidak diubah"
+                "`hooks` in {} is not an object, so nothing was changed",
+                "`hooks` di {} bukan objek, jadi tidak diubah";
+                tool.settings_file()
             )
         })?;
     let mut added = Vec::new();
 
-    for event in EVENTS {
+    for &event in tool.events() {
         let groups = hooks
             .entry(event)
             .or_insert_with(|| json!([]))
             .as_array_mut()
             .with_context(|| {
                 tr!(
-                    "`hooks.{event}` in settings.json is not a list, so nothing was changed",
-                    "`hooks.{event}` di settings.json bukan daftar, jadi tidak diubah"
+                    "`hooks.{event}` in {} is not a list, so nothing was changed",
+                    "`hooks.{event}` di {} bukan daftar, jadi tidak diubah";
+                    tool.settings_file()
                 )
             })?;
         let is_installed = groups
             .iter()
             .filter_map(|group| group["hooks"].as_array())
             .flatten()
-            .any(is_kairos_hook);
+            .any(|handler| tool.is_kairos_hook(handler));
 
         if !is_installed {
-            groups.push(json!({ "hooks": [hook(executable)] }));
+            groups.push(json!({ "hooks": [tool.hook(executable)] }));
             added.push(event);
         }
     }
@@ -295,14 +360,15 @@ fn add_hooks(settings: &mut Map<String, Value>, executable: &str) -> Result<Vec<
 }
 
 /// Returns the events that had a kairos hook, and drops only what becomes empty by removing it.
-fn remove_hooks(settings: &mut Map<String, Value>) -> Result<Vec<String>> {
+fn remove_hooks(settings: &mut Map<String, Value>, tool: Tool) -> Result<Vec<String>> {
     let Some(hooks) = settings.get_mut("hooks") else {
         return Ok(Vec::new());
     };
     let hooks = hooks.as_object_mut().with_context(|| {
         tr!(
-            "`hooks` in settings.json is not an object, so nothing was changed",
-            "`hooks` di settings.json bukan objek, jadi tidak diubah"
+            "`hooks` in {} is not an object, so nothing was changed",
+            "`hooks` di {} bukan objek, jadi tidak diubah";
+                tool.settings_file()
         )
     })?;
     let mut removed = Vec::new();
@@ -318,7 +384,7 @@ fn remove_hooks(settings: &mut Map<String, Value>) -> Result<Vec<String>> {
                 return true;
             };
             let before = handlers.len();
-            handlers.retain(|handler| !is_kairos_hook(handler));
+            handlers.retain(|handler| !tool.is_kairos_hook(handler));
             is_changed |= handlers.len() < before;
 
             handlers.len() == before || !handlers.is_empty()
@@ -367,38 +433,24 @@ fn only_records(command: &str) -> bool {
         .is_some_and(|program| is_kairos(program.trim_matches('\'')) && !program.contains([';', '|', '&']))
 }
 
-fn hook(executable: &str) -> Value {
-    json!({ "type": "command", "command": executable, "args": ["hook"], "timeout": 5 })
-}
-
-/// Also recognises hooks written by hand as one shell command.
-fn is_kairos_hook(handler: &Value) -> bool {
-    let Some(command) = handler["command"].as_str() else {
-        return false;
-    };
-
-    match handler["args"].as_array() {
-        Some(arguments) => is_kairos(command) && *arguments == ["hook"],
-        None => command
-            .trim()
-            .strip_suffix(" hook")
-            .is_some_and(|program| is_kairos(program.trim_matches(['\'', '"']))),
-    }
-}
-
 fn is_kairos(program: &str) -> bool {
     matches!(program.rsplit(['/', '\\']).next(), Some("kairos" | "kairos.exe"))
 }
 
 fn record_command(executable: &str) -> String {
+    format!("{} limits record", quoted(executable))
+}
+
+/// The program as a shell needs it, quoted only when it has to be.
+fn quoted(executable: &str) -> String {
     let is_plain = executable
         .chars()
         .all(|character| character.is_ascii_alphanumeric() || "/._-".contains(character));
 
     if is_plain {
-        format!("{executable} limits record")
+        executable.into()
     } else {
-        format!("'{}' limits record", executable.replace('\'', r"'\''"))
+        format!("'{}'", executable.replace('\'', r"'\''"))
     }
 }
 
@@ -416,11 +468,15 @@ mod tests {
     fn installing_twice_adds_nothing_the_second_time() {
         let mut settings = Map::new();
 
-        assert_eq!(add_hooks(&mut settings, KAIROS).unwrap(), EVENTS);
+        assert_eq!(add_hooks(&mut settings, Tool::Claude, KAIROS).unwrap(), CLAUDE_EVENTS);
         assert_eq!(add_status_line(&mut settings, KAIROS), StatusLine::Added);
         let once = settings.clone();
 
-        assert!(add_hooks(&mut settings, "/elsewhere/kairos").unwrap().is_empty());
+        assert!(
+            add_hooks(&mut settings, Tool::Claude, "/elsewhere/kairos")
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(add_status_line(&mut settings, KAIROS), StatusLine::AlreadyRecords);
         assert_eq!(settings, once);
     }
@@ -434,22 +490,35 @@ mod tests {
             },
             "theme": "dark",
         }));
-        let mut settings = original.clone();
 
-        add_hooks(&mut settings, KAIROS).unwrap();
-        assert_eq!(settings["hooks"]["Stop"].as_array().unwrap().len(), 2);
+        for tool in [Tool::Claude, Tool::Codex] {
+            let mut settings = original.clone();
 
-        assert_eq!(remove_hooks(&mut settings).unwrap().len(), EVENTS.len());
-        assert_eq!(settings, original);
+            add_hooks(&mut settings, tool, KAIROS).unwrap();
+            assert_eq!(settings["hooks"]["Stop"].as_array().unwrap().len(), 2);
+
+            assert_eq!(remove_hooks(&mut settings, tool).unwrap().len(), tool.events().len());
+            assert_eq!(settings, original);
+        }
     }
 
     #[test]
     fn hooks_written_by_hand_are_recognised() {
         for command in ["kairos hook", "~/.cargo/bin/kairos hook", "'/my apps/kairos' hook"] {
-            assert!(is_kairos_hook(&json!({ "type": "command", "command": command })));
+            assert!(Tool::Claude.is_kairos_hook(&json!({ "type": "command", "command": command })));
         }
         for command in ["notkairos hook", "kairos status", "echo hook"] {
-            assert!(!is_kairos_hook(&json!({ "type": "command", "command": command })));
+            assert!(!Tool::Claude.is_kairos_hook(&json!({ "type": "command", "command": command })));
+        }
+    }
+
+    #[test]
+    fn every_tool_recognises_only_its_own_hook() {
+        for program in [KAIROS, "/my apps/kairos"] {
+            assert!(Tool::Claude.is_kairos_hook(&Tool::Claude.hook(program)));
+            assert!(Tool::Codex.is_kairos_hook(&Tool::Codex.hook(program)));
+            assert!(!Tool::Claude.is_kairos_hook(&Tool::Codex.hook(program)));
+            assert!(!Tool::Codex.is_kairos_hook(&Tool::Claude.hook(program)));
         }
     }
 
@@ -467,7 +536,7 @@ mod tests {
     #[test]
     fn unexpected_hooks_are_refused() {
         for hooks in [json!([]), json!({ "Stop": "kairos hook" })] {
-            assert!(add_hooks(&mut settings(json!({ "hooks": hooks })), KAIROS).is_err());
+            assert!(add_hooks(&mut settings(json!({ "hooks": hooks })), Tool::Claude, KAIROS).is_err());
         }
     }
 }

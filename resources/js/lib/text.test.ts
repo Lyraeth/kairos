@@ -16,6 +16,7 @@ describe('headline', () => {
             'Coding with Claude while listening to music.',
             'Lagi ngoding bareng Claude sambil dengerin musik.',
         ],
+        [presence({ coding, claude: claude('working', 'codex') }), 'Coding with Codex.', 'Lagi ngoding bareng Codex.'],
         [presence({ state: 'away', music }), 'Away for a bit.', 'Pergi sebentar.'],
         [presence({ state: 'away', claude: claude('waiting') }), 'Away for a bit.', 'Pergi sebentar.'],
         [

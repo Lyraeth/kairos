@@ -9,7 +9,7 @@ import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { tabNumber } from '@/lib/tab';
-import type { Connection, Text } from '@/lib/text';
+import { type Connection, type Text, toolNames } from '@/lib/text';
 import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
 
 interface Snapshot {
@@ -41,7 +41,7 @@ const refreshMilliseconds = 10_000;
 // The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
 const silenceMilliseconds = 25_000;
 
-const scenarios = ['online', 'coding', 'claude', 'private', 'music', 'away', 'offline'];
+const scenarios = ['online', 'coding', 'claude', 'codex', 'private', 'music', 'away', 'offline'];
 
 export default function Show(props: Props) {
     return (
@@ -115,8 +115,8 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         <Reveal value={claude}>
                             {(claude) => (
                                 <Row
-                                    label={text.rows.claude}
-                                    id={[claude.activity, claude.project].join()}
+                                    label={toolNames[claude.tool]}
+                                    id={[claude.tool, claude.activity, claude.project].join()}
                                     duration={elapsed(text, claude.since, now)}
                                 >
                                     {claude.activity === 'working' ? text.working : text.waiting}

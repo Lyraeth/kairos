@@ -24,10 +24,15 @@ const ORIGINAL: &str = r#"{
 "#;
 
 fn claude(home: &Path, arguments: &[&str], answer: &str) -> Output {
+    kairos(home, "claude", arguments, answer)
+}
+
+fn kairos(home: &Path, tool: &str, arguments: &[&str], answer: &str) -> Output {
     let mut kairos = Command::new(env!("CARGO_BIN_EXE_kairos"))
-        .arg("claude")
+        .arg(tool)
         .args(arguments)
         .env("CLAUDE_CONFIG_DIR", home)
+        .env("CODEX_HOME", home)
         .env("XDG_CONFIG_HOME", home)
         .env("APPDATA", home)
         .stdin(Stdio::piped())
@@ -124,6 +129,36 @@ fn installed_hooks_record_a_session() {
     process.wait().unwrap();
 
     assert!(home.join("kairos/claude-sessions/abc.json").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn installed_codex_hooks_record_a_session_of_codex() {
+    let home = home_with("codex-new", None);
+    let output = kairos(&home, "codex", &["install", "--yes"], "");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("/hooks"));
+
+    let hooks: Value = serde_json::from_str(&fs::read_to_string(home.join("hooks.json")).unwrap()).unwrap();
+    let mut process = Command::new("sh")
+        .args(["-c", hooks["hooks"]["Stop"][0]["hooks"][0]["command"].as_str().unwrap()])
+        .env("XDG_CONFIG_HOME", &home)
+        .env("CLAUDE_PROJECT_DIR", "/elsewhere")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let event =
+        r#"{ "session_id": "abc", "hook_event_name": "Stop", "cwd": "/work", "last_assistant_message": "secret" }"#;
+    process.stdin.take().unwrap().write_all(event.as_bytes()).unwrap();
+    // Codex adds what a hook prints to the conversation, or refuses it...
+    assert!(process.wait_with_output().unwrap().stdout.is_empty());
+
+    let session = fs::read_to_string(home.join("kairos/claude-sessions/abc.json")).unwrap();
+    assert!(session.contains(r#""tool":"codex","project":"/work""#));
+    assert!(!session.contains("secret"));
+
+    assert!(kairos(&home, "codex", &["uninstall", "--yes"], "").status.success());
+    assert_eq!(fs::read_to_string(home.join("hooks.json")).unwrap(), "{}\n");
 }
 
 #[test]

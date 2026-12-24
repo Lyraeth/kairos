@@ -1,4 +1,4 @@
-import type { Text, Topic } from '@/lib/text';
+import { type Text, type Topic, toolNames } from '@/lib/text';
 import type { MascotKind, Presence, Season } from '@/types/presence';
 
 /** Takes turns between everything going on, so no topic is repeated while another one waits. */
@@ -6,14 +6,15 @@ export function linesFor(text: Text, presence: Presence, season: Season | null, 
     const topics = topicsFor(presence);
     if (presence.state !== 'offline' && viewers !== null && viewers > 1) topics.push('crowd');
 
-    const { state, app } = presence;
+    const { state, claude, app } = presence;
+    const mascotLines = text.mascotLines(toolNames[claude?.tool ?? 'claude']);
     const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
 
     const seasonLines = state !== 'offline' && season ? text.mascotSeasonLines[season] : [];
 
     return [
         ...seasonLines.slice(0, 1),
-        ...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => text.mascotLines[topic][round])),
+        ...([0, 1, 2] as const).flatMap((round) => topics.map((topic) => mascotLines[topic][round])),
         ...appLines,
         ...seasonLines.slice(1),
     ];

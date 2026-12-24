@@ -210,7 +210,8 @@ pub struct Presence {
     #[validate(max_length(140))]
     pub note: Option<String>,
     pub coding: Option<Coding>,
-    pub claude: Option<Claude>,
+    /// The AI at work, whichever tool it is. Pages left open since before Codex still read this name.
+    pub claude: Option<Assistant>,
     /// Only sent when the owner switched it on.
     pub limits: Option<Limits>,
     /// Only sent when the owner switched it on.
@@ -345,8 +346,10 @@ pub struct Coding {
 /// `project` is `None` when the project is not on the owner's allow list.
 #[laravel::input]
 #[derive(Clone, Serialize)]
-pub struct Claude {
-    pub activity: ClaudeActivity,
+pub struct Assistant {
+    #[serde(default)]
+    pub tool: Tool,
+    pub activity: Activity,
     #[validate(max_length(100))]
     pub project: Option<String>,
     pub since: Timestamp,
@@ -354,9 +357,26 @@ pub struct Claude {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "lowercase")]
-pub enum ClaudeActivity {
+pub enum Activity {
     Working,
     Waiting,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Tool {
+    #[default]
+    Claude,
+    Codex,
+}
+
+impl Tool {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude",
+            Self::Codex => "Codex",
+        }
+    }
 }
 
 /// Tokens Claude used today. `processed` counts everything read and written.
@@ -410,6 +430,7 @@ pub enum Scenario {
     Online,
     Coding,
     Claude,
+    Codex,
     Private,
     Music,
     Away,
@@ -440,7 +461,7 @@ impl Presence {
             },
             Scenario::Claude => Self {
                 coding: Some(coding(Some("kairos"), 80)),
-                claude: Some(claude(ClaudeActivity::Working, Some("kairos"), 4)),
+                claude: Some(claude(Activity::Working, Some("kairos"), 4)),
                 limits: Some(limits()),
                 tokens_today: Some(Tokens {
                     written: 342_437,
@@ -451,9 +472,17 @@ impl Presence {
                 app: Some(app("Terminal", 26)),
                 ..Self::quiet(State::Online)
             },
+            Scenario::Codex => Self {
+                coding: Some(coding(Some("kairos"), 25)),
+                claude: Some(Assistant {
+                    tool: Tool::Codex,
+                    ..claude(Activity::Working, Some("kairos"), 6)
+                }),
+                ..Self::quiet(State::Online)
+            },
             Scenario::Private => Self {
                 coding: Some(coding(None, 45)),
-                claude: Some(claude(ClaudeActivity::Waiting, None, 2)),
+                claude: Some(claude(Activity::Waiting, None, 2)),
                 ..Self::quiet(State::Online)
             },
             Scenario::Music => Self {
@@ -468,7 +497,7 @@ impl Presence {
                 ..Self::quiet(State::Online)
             },
             Scenario::Away => Self {
-                claude: Some(claude(ClaudeActivity::Working, Some("kairos"), 17)),
+                claude: Some(claude(Activity::Working, Some("kairos"), 17)),
                 ..Self::quiet(State::Away)
             },
             Scenario::Offline => Self::offline(),
@@ -511,8 +540,9 @@ fn coding(project: Option<&str>, minutes: i64) -> Coding {
     }
 }
 
-fn claude(activity: ClaudeActivity, project: Option<&str>, minutes: i64) -> Claude {
-    Claude {
+fn claude(activity: Activity, project: Option<&str>, minutes: i64) -> Assistant {
+    Assistant {
+        tool: Tool::Claude,
         activity,
         project: project.map(Into::into),
         since: minutes_ago(minutes),

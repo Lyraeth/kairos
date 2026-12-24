@@ -91,6 +91,7 @@ async fn previews_show_sample_activity_locally(app: Application) {
         .assert_ok()
         .assert_inertia()
         .component("Presence/Show")
+        .equals("presence.claude.tool", "claude")
         .equals("presence.claude.activity", "working")
         .equals("presence.claude.project", "kairos");
 }
@@ -521,6 +522,7 @@ async fn the_badge_follows_the_status_without_details(app: Application) {
     let _disk = storage::fake("local").unwrap();
     let since = "2026-12-23T10:00:00Z";
     let claude = json!({ "activity": "working", "project": "secret-project", "since": since });
+    let codex = json!({ "tool": "codex", "activity": "working", "project": "secret-project", "since": since });
     let coding = json!({ "project": "secret-project", "is_private": false, "since": since });
     let music = json!({ "title": "secret-song" });
 
@@ -538,6 +540,7 @@ async fn the_badge_follows_the_status_without_details(app: Application) {
             "working with Claude",
             "kerja bareng Claude",
         ),
+        (json!({ "claude": codex }), "working with Codex", "kerja bareng Codex"),
         (
             json!({ "coding": coding, "note": "secret-note" }),
             "coding",

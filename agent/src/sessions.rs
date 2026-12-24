@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
 use anyhow::{Context, Result, ensure};
+use clap::ValueEnum;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
@@ -11,9 +12,21 @@ use crate::language::tr;
 const WORKING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(15);
 const WAITING_EXPIRES_AFTER: SignedDuration = SignedDuration::from_mins(10);
 
-/// One Claude Code session, as last seen by its hooks. Prompts and file names are never stored.
+/// An AI coding tool whose hooks tell kairos what it is doing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Tool {
+    #[default]
+    Claude,
+    Codex,
+}
+
+/// One session of a tool, as last seen by its hooks. Prompts and file names are never stored.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Session {
+    /// Hooks that ran before other tools were supported left this out.
+    #[serde(default)]
+    pub tool: Tool,
     pub project: PathBuf,
     pub activity: Activity,
     pub since: Timestamp,
@@ -35,8 +48,8 @@ struct Event {
     cwd: PathBuf,
 }
 
-/// Records the hook event Claude Code sends on standard input.
-pub fn record() -> Result<()> {
+/// Records the hook event a tool sends on standard input.
+pub fn record(tool: Tool) -> Result<()> {
     let event: Event = serde_json::from_reader(io::stdin().lock())?;
     let path = session_path(&event.session_id)?;
 
@@ -50,8 +63,10 @@ pub fn record() -> Result<()> {
     let Some(activity) = activity_after(&event.hook_event_name) else {
         return Ok(());
     };
-    let project = env::var_os("CLAUDE_PROJECT_DIR").map_or(event.cwd, PathBuf::from);
-    let session = Session::next(read(&path).ok(), project, activity, Timestamp::now());
+    // Claude Code passes this on to the tools it starts, so it says nothing about theirs...
+    let claude_project = env::var_os("CLAUDE_PROJECT_DIR").filter(|_| tool == Tool::Claude);
+    let project = claude_project.map_or(event.cwd, PathBuf::from);
+    let session = Session::next(read(&path).ok(), tool, project, activity, Timestamp::now());
 
     // Hooks can overlap, so each one writes its own draft before replacing the file...
     let draft = path.with_extension(process::id().to_string());
@@ -62,7 +77,7 @@ pub fn record() -> Result<()> {
 }
 
 /// Sessions that are still active, the one to show first.
-pub fn sessions() -> Vec<Session> {
+pub fn active() -> Vec<Session> {
     let now = Timestamp::now();
     let files = directory().and_then(|directory| Ok(fs::read_dir(directory)?));
     let mut sessions: Vec<_> = files
@@ -86,10 +101,11 @@ pub fn sessions() -> Vec<Session> {
 }
 
 impl Session {
-    fn next(previous: Option<Self>, project: PathBuf, activity: Activity, now: Timestamp) -> Self {
+    fn next(previous: Option<Self>, tool: Tool, project: PathBuf, activity: Activity, now: Timestamp) -> Self {
         let previous = previous.filter(|session| session.is_active(now));
 
         Self {
+            tool,
             project,
             activity,
             since: previous
@@ -111,17 +127,33 @@ impl Session {
     }
 }
 
-/// Where Claude Code keeps its settings and transcripts.
-pub fn home() -> Result<PathBuf> {
-    env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .or_else(|| Some(env::home_dir()?.join(".claude")))
-        .with_context(|| {
-            tr!(
-                "Claude Code's folder was not found",
-                "folder Claude Code tidak ditemukan"
-            )
-        })
+impl Tool {
+    /// The name on the page.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude",
+            Self::Codex => "Codex",
+        }
+    }
+
+    /// Where the tool keeps its settings.
+    pub fn home(self) -> Result<PathBuf> {
+        let (variable, folder) = match self {
+            Self::Claude => ("CLAUDE_CONFIG_DIR", ".claude"),
+            Self::Codex => ("CODEX_HOME", ".codex"),
+        };
+
+        env::var_os(variable)
+            .map(PathBuf::from)
+            .or_else(|| Some(env::home_dir()?.join(folder)))
+            .with_context(|| {
+                tr!(
+                    "the settings folder of {} was not found",
+                    "folder pengaturan {} tidak ditemukan";
+                    self.name()
+                )
+            })
+    }
 }
 
 fn activity_after(event: &str) -> Option<Activity> {
@@ -151,6 +183,7 @@ fn session_path(id: &str) -> Result<PathBuf> {
 }
 
 fn directory() -> Result<PathBuf> {
+    // Named before other tools were supported...
     Ok(config::directory()?.join("claude-sessions"))
 }
 
@@ -163,7 +196,7 @@ mod tests {
     }
 
     fn next(previous: Option<Session>, activity: Activity, minutes: i64) -> Session {
-        Session::next(previous, "/work/kairos".into(), activity, at(minutes))
+        Session::next(previous, Tool::Codex, "/work/kairos".into(), activity, at(minutes))
     }
 
     #[test]
@@ -184,6 +217,14 @@ mod tests {
         assert!(working.is_active(at(14)));
         assert!(!working.is_active(at(15)));
         assert_eq!(next(Some(working), Activity::Working, 60).started_at, at(60));
+    }
+
+    #[test]
+    fn sessions_without_a_tool_are_claude() {
+        let mut session = serde_json::to_value(next(None, Activity::Working, 0)).unwrap();
+        session.as_object_mut().unwrap().remove("tool");
+
+        assert_eq!(serde_json::from_value::<Session>(session).unwrap().tool, Tool::Claude);
     }
 
     #[test]

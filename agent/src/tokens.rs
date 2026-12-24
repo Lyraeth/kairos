@@ -11,7 +11,8 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 use serde::{Deserialize, Serialize};
 
-use crate::{claude, config};
+use crate::config;
+use crate::sessions::Tool;
 
 /// Tokens Claude Code used today on this computer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -74,7 +75,7 @@ pub fn today() -> Tokens {
 
 impl TokenCounter {
     pub fn new() -> Result<Self> {
-        Ok(Self::reading(claude::home()?.join("projects")))
+        Ok(Self::reading(Tool::Claude.home()?.join("projects")))
     }
 
     /// Counts what is new, and saves the total when it changed.

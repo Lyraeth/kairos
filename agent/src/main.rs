@@ -1,8 +1,7 @@
-mod claude;
-mod claude_settings;
 mod config;
 mod control;
 mod editor;
+mod hooks;
 mod language;
 mod limits;
 mod profile;
@@ -10,6 +9,7 @@ mod prompt;
 mod report;
 mod sensors;
 mod service;
+mod sessions;
 mod status;
 mod today;
 mod tokens;
@@ -29,6 +29,7 @@ use crate::control::{Control, Note};
 use crate::language::{Language, tr};
 use crate::profile::{Mascot, Profile};
 use crate::report::Report;
+use crate::sessions::Tool;
 use crate::status::{Delivery, RunningAgent};
 use crate::today::OnlineToday;
 use crate::tokens::TokenCounter;
@@ -99,7 +100,12 @@ enum Command {
     /// Add or remove the Claude Code hooks
     Claude {
         #[command(subcommand)]
-        action: ClaudeAction,
+        action: HooksAction,
+    },
+    /// Add or remove the Codex hooks
+    Codex {
+        #[command(subcommand)]
+        action: HooksAction,
     },
     /// Get the newest version, and build and install it
     Update {
@@ -110,9 +116,12 @@ enum Command {
         #[arg(short, long)]
         yes: bool,
     },
-    /// Record an event from a Claude Code hook
+    /// Record an event from a hook
     #[command(hide = true)]
-    Hook,
+    Hook {
+        #[arg(default_value = "claude")]
+        tool: Tool,
+    },
     /// Record the project and language from an editor extension
     #[command(hide = true)]
     Editor,
@@ -138,7 +147,7 @@ enum ProjectAction {
 }
 
 #[derive(Subcommand)]
-enum ClaudeAction {
+enum HooksAction {
     /// Add the hooks, after showing the changes
     Install {
         /// Add them without asking
@@ -273,17 +282,12 @@ fn main() -> Result<()> {
         }
         Command::Project { action } => project(action),
         Command::App { action } => app(action),
-        Command::Claude { action } => {
-            let (input, output) = (&mut io::stdin().lock(), &mut io::stdout());
-            match action {
-                ClaudeAction::Install { yes } => claude_settings::install(yes, input, output),
-                ClaudeAction::Uninstall { yes } => claude_settings::uninstall(yes, input, output),
-            }
-        }
+        Command::Claude { action } => change_hooks(Tool::Claude, action),
+        Command::Codex { action } => change_hooks(Tool::Codex, action),
         Command::Update { folder, yes } => update::run(folder, yes),
-        Command::Hook => {
-            // Claude Code must never notice a problem here...
-            let _ = claude::record();
+        Command::Hook { tool } => {
+            // The tool must never notice a problem here...
+            let _ = sessions::record(tool);
             Ok(())
         }
         Command::Editor => editor::record(),
@@ -295,6 +299,15 @@ fn main() -> Result<()> {
             remind_if_paused(&control);
             Ok(())
         }
+    }
+}
+
+fn change_hooks(tool: Tool, action: HooksAction) -> Result<()> {
+    let (input, output) = (&mut io::stdin().lock(), &mut io::stdout());
+
+    match action {
+        HooksAction::Install { yes } => hooks::install(tool, yes, input, output),
+        HooksAction::Uninstall { yes } => hooks::uninstall(tool, yes, input, output),
     }
 }
 

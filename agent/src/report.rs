@@ -4,7 +4,6 @@ use anyhow::{Context, Result};
 use jiff::Timestamp;
 use serde::Serialize;
 
-use crate::claude::{self, Activity, Session};
 use crate::config::Config;
 use crate::control::Control;
 use crate::editor::{self, EditorContext, EditorUse};
@@ -12,6 +11,7 @@ use crate::language::tr;
 use crate::limits::{self, Limits};
 use crate::profile::Profile;
 use crate::sensors::{self, Music};
+use crate::sessions::{self, Activity, Session, Tool};
 use crate::today::OnlineToday;
 use crate::tokens::{self, Tokens};
 
@@ -26,7 +26,8 @@ pub struct Report {
     online_minutes_today: Option<u64>,
     note: Option<String>,
     coding: Option<Coding>,
-    claude: Option<Claude>,
+    /// The AI at work, whichever tool it is. Pages left open since before Codex still read this name.
+    claude: Option<Assistant>,
     limits: Option<Limits>,
     tokens_today: Option<Tokens>,
     music: Option<Music>,
@@ -51,7 +52,8 @@ struct Coding {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-struct Claude {
+struct Assistant {
+    tool: Tool,
     activity: Activity,
     project: Option<String>,
     since: Timestamp,
@@ -93,7 +95,7 @@ impl Report {
         let music = if control.music_hidden { None } else { sensors::music() };
         let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
 
-        let mut report = Self::assemble(control, &claude::sessions(), music, is_idle);
+        let mut report = Self::assemble(control, &sessions::active(), music, is_idle);
         report.add_limits(control, limits::current());
         report.add_today(control, OnlineToday::load());
         report.add_tokens(control, tokens::today());
@@ -213,7 +215,8 @@ impl Report {
             } else {
                 Coding::from_sessions(control, sessions)
             },
-            claude: sessions.first().map(|session| Claude {
+            claude: sessions.first().map(|session| Assistant {
+                tool: session.tool,
                 activity: session.activity,
                 project: control.project_name(&session.project).map(Into::into),
                 since: session.since,
@@ -262,6 +265,7 @@ mod tests {
 
     fn session(project: &str) -> Session {
         Session {
+            tool: Tool::Codex,
             project: project.into(),
             activity: Activity::Working,
             since: Timestamp::UNIX_EPOCH,
@@ -271,12 +275,13 @@ mod tests {
     }
 
     #[test]
-    fn claude_can_keep_working_while_the_owner_is_away() {
+    fn an_ai_can_keep_working_while_the_owner_is_away() {
         let report = Report::assemble(&Control::default(), &[session("/work/kairos")], None, true);
 
         assert_eq!(report.state, State::Away);
         assert_eq!(report.coding, None);
-        assert_eq!(report.claude.unwrap().activity, Activity::Working);
+        let assistant = report.claude.unwrap();
+        assert_eq!((assistant.tool, assistant.activity), (Tool::Codex, Activity::Working));
     }
 
     #[test]
