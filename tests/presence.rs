@@ -339,7 +339,7 @@ async fn invalid_updates_are_rejected(app: Application) {
 #[laravel::test(app = app_with_token)]
 async fn viewers_are_told_about_an_update_right_away(app: Application) {
     let current = app.resolve::<CurrentPresence>().await;
-    let mut viewer = current.join().unwrap();
+    let mut viewer = current.join(None).unwrap();
 
     app.put("/api/presence")
         .token("test-token")
@@ -347,25 +347,25 @@ async fn viewers_are_told_about_an_update_right_away(app: Application) {
         .await
         .assert_no_content();
 
-    task::timeout(1.seconds(), viewer.next_change()).await.unwrap();
+    task::timeout(1.seconds(), viewer.next_change(false)).await.unwrap();
     assert!(matches!(current.get().state, State::Online));
 }
 
 #[laravel::test]
 async fn the_stream_is_refused_while_every_seat_is_taken(app: Application) {
     let current = app.resolve::<CurrentPresence>().await;
-    let mut viewers: Vec<_> = std::iter::from_fn(|| current.join()).collect();
+    let mut viewers: Vec<_> = std::iter::from_fn(|| current.join(None)).collect();
 
     app.get("/presence/stream").await.assert_status(503);
 
     viewers.pop();
-    assert!(current.join().is_some());
+    assert!(current.join(None).is_some());
 }
 
 #[laravel::test(app = app_with_token)]
 async fn the_owner_can_always_count_viewers(app: Application) {
     let current = app.resolve::<CurrentPresence>().await;
-    let mut viewers = vec![current.join().unwrap(), current.join().unwrap()];
+    let mut viewers = vec![current.join(Some(1)).unwrap(), current.join(Some(2)).unwrap()];
 
     for count in [2, 1] {
         app.get("/api/viewers")
@@ -379,10 +379,42 @@ async fn the_owner_can_always_count_viewers(app: Application) {
     app.get("/api/viewers").await.assert_unauthorized();
 }
 
+#[laravel::test]
+async fn a_refreshed_tab_counts_once(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let before_refresh = current.join(Some(1)).unwrap();
+    let after_refresh = current.join(Some(1)).unwrap();
+    let _other_tab = current.join(Some(2)).unwrap();
+    assert_eq!(current.viewers(), 2);
+
+    drop(before_refresh);
+    assert_eq!(current.viewers(), 2);
+
+    drop(after_refresh);
+    assert_eq!(current.viewers(), 1);
+}
+
+#[laravel::test]
+async fn joining_and_leaving_is_announced_only_while_viewers_are_shared(app: Application) {
+    let current = app.resolve::<CurrentPresence>().await;
+    let mut viewer = current.join(Some(1)).unwrap();
+
+    let other = current.join(Some(2)).unwrap();
+    assert!(
+        task::timeout(50.milliseconds(), viewer.next_change(false))
+            .await
+            .is_err()
+    );
+    task::timeout(1.seconds(), viewer.next_change(true)).await.unwrap();
+
+    drop(other);
+    task::timeout(1.seconds(), viewer.next_change(true)).await.unwrap();
+}
+
 #[laravel::test(app = app_with_token)]
 async fn viewers_are_public_only_while_the_owner_shares_them(app: Application) {
     let current = app.resolve::<CurrentPresence>().await;
-    let _viewer = current.join().unwrap();
+    let _viewer = current.join(None).unwrap();
 
     for (update, shown) in [
         (json!({ "state": "online" }), None),

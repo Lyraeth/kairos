@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::collections::HashSet;
+use std::sync::{Mutex, PoisonError};
 
 use laravel::head::{Head, OgImage, OgType, TwitterCard};
 use laravel::prelude::*;
@@ -9,10 +10,10 @@ use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
+use tokio::sync::watch;
 
 const EXPIRES_AFTER_SECONDS: i64 = 90;
-const MAX_VIEWERS: usize = 200;
+const MAX_STREAMS: usize = 200;
 const PROFILE_FILE: &str = "profile.json";
 
 /// The latest report, kept in memory only so no history is ever stored. Only the profile is saved to disk.
@@ -20,19 +21,55 @@ pub struct CurrentPresence {
     latest: Mutex<Option<Report>>,
     profile: Mutex<Profile>,
     changes: watch::Sender<()>,
-    seats: Arc<Semaphore>,
+    seats: watch::Sender<Seats>,
 }
 
 /// Someone following the page live, who frees their seat when dropped.
 pub struct Viewer {
     changes: watch::Receiver<()>,
-    _seat: OwnedSemaphorePermit,
+    seat_changes: watch::Receiver<Seats>,
+    seats: watch::Sender<Seats>,
+    tab: Option<u32>,
+}
+
+/// One seat for each open stream, holding the random number its tab made up.
+#[derive(Default)]
+struct Seats(Vec<Option<u32>>);
+
+impl Seats {
+    /// Counts a tab once, because its old stream can outlive a refresh. Streams without a number count separately.
+    fn viewers(&self) -> usize {
+        let tabs: HashSet<_> = self.0.iter().flatten().collect();
+
+        tabs.len() + self.0.iter().filter(|tab| tab.is_none()).count()
+    }
 }
 
 impl Viewer {
     /// Waits for the next report, or ten seconds so an expired one is noticed too.
-    pub async fn next_change(&mut self) {
-        let _ = task::timeout(10.seconds(), self.changes.changed()).await;
+    ///
+    /// Someone joining or leaving only counts while viewers are shared, or the timing would give them away.
+    pub async fn next_change(&mut self, shares_viewers: bool) {
+        let change = async {
+            tokio::select! {
+                _ = self.changes.changed() => {}
+                _ = self.seat_changes.changed(), if shares_viewers => {}
+            }
+        };
+
+        let _ = task::timeout(10.seconds(), change).await;
+    }
+}
+
+impl Drop for Viewer {
+    fn drop(&mut self) {
+        self.seats.send_if_modified(|seats| {
+            let before = seats.viewers();
+            if let Some(seat) = seats.0.iter().position(|tab| *tab == self.tab) {
+                seats.0.swap_remove(seat);
+            }
+            seats.viewers() != before
+        });
     }
 }
 
@@ -58,7 +95,7 @@ impl CurrentPresence {
             latest: Mutex::default(),
             profile: Mutex::new(profile),
             changes: watch::Sender::new(()),
-            seats: Arc::new(Semaphore::new(MAX_VIEWERS)),
+            seats: watch::Sender::default(),
         }
     }
 
@@ -92,16 +129,30 @@ impl CurrentPresence {
     }
 
     /// Returns `None` while every seat is taken.
-    pub fn join(&self) -> Option<Viewer> {
-        Some(Viewer {
-            _seat: self.seats.clone().try_acquire_owned().ok()?,
+    pub fn join(&self, tab: Option<u32>) -> Option<Viewer> {
+        let mut is_seated = false;
+        self.seats.send_if_modified(|seats| {
+            if seats.0.len() == MAX_STREAMS {
+                return false;
+            }
+
+            let before = seats.viewers();
+            seats.0.push(tab);
+            is_seated = true;
+            seats.viewers() != before
+        });
+
+        is_seated.then(|| Viewer {
             changes: self.changes.subscribe(),
+            seat_changes: self.seats.subscribe(),
+            seats: self.seats.clone(),
+            tab,
         })
     }
 
     /// How many people follow the page live, counting every tab.
     pub fn viewers(&self) -> usize {
-        MAX_VIEWERS - self.seats.available_permits()
+        self.seats.borrow().viewers()
     }
 
     /// What the mascot dresses up for today, unless the owner turned that off.

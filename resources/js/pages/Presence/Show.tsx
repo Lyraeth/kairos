@@ -8,6 +8,7 @@ import { Fade, Reveal } from '@/components/motion';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { tabNumber } from '@/lib/tab';
 import type { Connection, Text } from '@/lib/text';
 import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
 
@@ -358,7 +359,7 @@ function usePresence(initial: Snapshot, enabled: boolean) {
     useEffect(() => {
         if (!enabled) return;
 
-        const source = new EventSource('/presence/stream');
+        const source = new EventSource(`/presence/stream?tab=${tabNumber()}`);
         let retry: ReturnType<typeof setTimeout>;
 
         const reconnectAfter = (milliseconds: number) => {
