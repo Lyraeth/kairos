@@ -1,6 +1,6 @@
 {
     "uuid": "kairos@lyraeth",
     "name": "Kairos",
-    "description": "Tells the Kairos agent which application is focused. Window titles are never read.",
+    "description": "Shows your Kairos page in the top bar, and tells the agent which application is focused. Window titles are never read.",
     "shell-version": ["50"]
 }

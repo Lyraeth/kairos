@@ -518,6 +518,33 @@ async fn the_installed_app_has_the_name_and_mascot_of_the_owner(app: Application
 }
 
 #[laravel::test(app = app_with_token)]
+async fn only_the_owner_can_ask_for_the_panel(app: Application) {
+    let _disk = storage::fake("local").unwrap();
+    let current = app.resolve::<CurrentPresence>().await;
+    let _viewer = current.join(Some(1)).unwrap();
+
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({
+            "state": "online",
+            "music": { "title": "Resonance" },
+            "profile": { "name": "Budi", "mascot": "fox" },
+        }))
+        .await
+        .assert_no_content();
+
+    app.get("/api/panel?lang=id")
+        .token("test-token")
+        .await
+        .assert_ok()
+        .assert_see("lagi dengerin musik")
+        .assert_see("Budi")
+        .assert_see("<rect x=")
+        .assert_see("\"viewers\":1");
+    app.get("/api/panel").await.assert_unauthorized();
+}
+
+#[laravel::test(app = app_with_token)]
 async fn the_badge_follows_the_status_without_details(app: Application) {
     let _disk = storage::fake("local").unwrap();
     let since = "2026-12-23T10:00:00Z";

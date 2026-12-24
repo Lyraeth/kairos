@@ -21,7 +21,7 @@ The rest is optional, and whatever is missing just doesn't show:
 | --- | --- |
 | Music | `playerctl` |
 | Away when idle | GNOME |
-| Focused app | GNOME 50 and the extension below |
+| Focused app, and the mascot in the top bar | GNOME 50 and the extension below |
 | Project and language | VS Code and the extension below |
 
 ## Install
@@ -131,13 +131,15 @@ The limits and tokens on the page are still only Claude's. When several sessions
 
 ## Extensions
 
-To show the focused app, install the GNOME extension, then log out and back in:
+The GNOME extension tells kairos which app is focused. It also puts your mascot in the top bar: click it to see what your page shows and how many people are watching, open the page, or pause sharing. Install it, then log out and back in:
 
 ```shell
-gnome-extensions pack gnome-extension --out-dir /tmp --force
+gnome-extensions pack gnome-extension --extra-source=panel.js --out-dir /tmp --force
 gnome-extensions install --force /tmp/kairos@lyraeth.shell-extension.zip
 gnome-extensions enable kairos@lyraeth   # after logging back in
 ```
+
+`kairos update` leaves the extension alone, so run the first two commands again after an update that changes it.
 
 To show the project and language open in VS Code, install the extension in `vscode-extension/`. It never sends file names.
 

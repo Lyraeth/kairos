@@ -103,6 +103,7 @@ pub fn idle_time() -> Duration {
         "/org/gnome/Mutter/IdleMonitor/Core",
         "org.gnome.Mutter.IdleMonitor",
         "GetIdletime",
+        &(),
     )
     .map(Duration::from_millis)
     .unwrap_or_default()
@@ -116,12 +117,7 @@ pub fn idle_time() -> Duration {
 /// The app in front, `None` when there is none, or an error when the GNOME extension is not active.
 #[cfg(target_os = "linux")]
 pub fn focused_app() -> Result<Option<FocusedApp>> {
-    let (id, name, since): (String, String, i64) = ask_gnome(
-        "org.gnome.Shell",
-        "/org/gnome/Shell/Extensions/Kairos",
-        "org.gnome.Shell.Extensions.Kairos",
-        "GetFocusedApp",
-    )?;
+    let (id, name, since): (String, String, i64) = ask_extension("GetFocusedApp", &())?;
 
     if id.is_empty() {
         return Ok(None);
@@ -139,15 +135,46 @@ pub fn focused_app() -> Result<Option<FocusedApp>> {
     Ok(None)
 }
 
+/// Hands the extension what to show in the top bar, as JSON.
 #[cfg(target_os = "linux")]
-fn ask_gnome<T>(destination: &str, path: &str, interface: &str, method: &str) -> Result<T>
+pub fn show_panel(panel: &str) -> Result<()> {
+    ask_extension("ShowPanel", &(panel,))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn show_panel(_: &str) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn ask_extension<T>(method: &str, arguments: &(impl Serialize + zbus::zvariant::DynamicType)) -> Result<T>
+where
+    T: serde::de::DeserializeOwned + zbus::zvariant::Type,
+{
+    ask_gnome(
+        "org.gnome.Shell",
+        "/org/gnome/Shell/Extensions/Kairos",
+        "org.gnome.Shell.Extensions.Kairos",
+        method,
+        arguments,
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn ask_gnome<T>(
+    destination: &str,
+    path: &str,
+    interface: &str,
+    method: &str,
+    arguments: &(impl Serialize + zbus::zvariant::DynamicType),
+) -> Result<T>
 where
     T: serde::de::DeserializeOwned + zbus::zvariant::Type,
 {
     zbus::block_on(async {
         let reply = zbus::Connection::session()
             .await?
-            .call_method(Some(destination), path, Some(interface), method, &())
+            .call_method(Some(destination), path, Some(interface), method, arguments)
             .await?;
 
         Ok(reply.body().deserialize()?)

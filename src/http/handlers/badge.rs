@@ -20,7 +20,7 @@ static DRAWINGS: LazyLock<Drawings> = LazyLock::new(|| {
 #[laravel::query]
 pub struct Appearance {
     #[default = Language::En]
-    lang: Language,
+    pub lang: Language,
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize, Enum)]
@@ -41,12 +41,7 @@ pub async fn show(current: Inject<CurrentPresence>, Query(appearance): Query<App
         .filter(|character| !character.is_control())
         .collect();
     let status = status(&presence, appearance.lang);
-    let outfit = current.season().map_or("plain", Season::id);
-    let mascot = DRAWINGS
-        .get(outfit)
-        .and_then(|mascots| mascots.get(&profile.mascot.id())?.get(pose(&presence)))
-        .cloned()
-        .unwrap_or_default();
+    let mascot = drawing(&current, &presence);
     let width = TEXT_START + text_width(&name).max(text_width(&status)) + PADDING;
 
     view("badge", data! { name, status, width })
@@ -54,7 +49,18 @@ pub async fn show(current: Inject<CurrentPresence>, Query(appearance): Query<App
         .with_headers([("content-type", "image/svg+xml"), ("cache-control", "no-store")])
 }
 
-fn status(presence: &Presence, language: Language) -> String {
+/// The pixels of the mascot as it looks on the page now.
+pub fn drawing(current: &CurrentPresence, presence: &Presence) -> String {
+    let outfit = current.season().map_or("plain", Season::id);
+
+    DRAWINGS
+        .get(outfit)
+        .and_then(|mascots| mascots.get(&current.profile().mascot.id())?.get(pose(presence)))
+        .cloned()
+        .unwrap_or_default()
+}
+
+pub fn status(presence: &Presence, language: Language) -> String {
     let working_ai = presence
         .claude
         .as_ref()

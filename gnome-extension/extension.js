@@ -1,9 +1,16 @@
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import { KairosPanel } from './panel.js';
 
 const objectPath = '/org/gnome/Shell/Extensions/Kairos';
+
+// The agent sends every few seconds, so a longer silence means it stopped.
+const silenceSeconds = 20;
 
 const interfaceXml = `
 <node>
@@ -12,6 +19,9 @@ const interfaceXml = `
             <arg type="s" direction="out" name="id"/>
             <arg type="s" direction="out" name="name"/>
             <arg type="x" direction="out" name="since"/>
+        </method>
+        <method name="ShowPanel">
+            <arg type="s" direction="in" name="panel"/>
         </method>
     </interface>
 </node>`;
@@ -30,6 +40,7 @@ export default class KairosExtension extends Extension {
     disable() {
         this._service.unexport();
         this._service = null;
+        this._hidePanel();
         this._tracker.disconnect(this._focusChanged);
         this._tracker = null;
         this._focused = null;
@@ -37,6 +48,31 @@ export default class KairosExtension extends Extension {
 
     GetFocusedApp() {
         return this._focused;
+    }
+
+    /** Takes everything the agent wants to show, as JSON. */
+    ShowPanel(json) {
+        const panel = JSON.parse(json);
+
+        if (!this._panel) {
+            this._panel = new KairosPanel();
+            Main.panel.addToStatusArea(this.uuid, this._panel);
+        }
+        this._panel.update(panel);
+
+        if (this._silence) GLib.source_remove(this._silence);
+        this._silence = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, silenceSeconds, () => {
+            this._silence = null;
+            this._hidePanel();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _hidePanel() {
+        if (this._silence) GLib.source_remove(this._silence);
+        this._silence = null;
+        this._panel?.destroy();
+        this._panel = null;
     }
 
     _update() {

@@ -1,0 +1,9 @@
+.kairos-title {
+    font-weight: bold;
+}
+
+/* Song titles can be very long, and are cut off instead of widening the menu. */
+.kairos-title,
+.kairos-details {
+    max-width: 24em;
+}

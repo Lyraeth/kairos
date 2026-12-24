@@ -4,6 +4,7 @@ mod editor;
 mod hooks;
 mod language;
 mod limits;
+mod panel;
 mod profile;
 mod prompt;
 mod report;
@@ -480,8 +481,10 @@ fn run(config: &Config) -> Result<()> {
         }
 
         // An unreadable control file may be hiding a pause, so share nothing...
-        let mut report =
-            Control::load().map_or_else(|_| Report::offline(), |control| Report::collect(&control, config));
+        let control = Control::load();
+        let mut report = control
+            .as_ref()
+            .map_or_else(|_| Report::offline(), |control| Report::collect(control, config));
         if let Some((last, _)) = &sent {
             report.steady(last);
         }
@@ -491,6 +494,8 @@ fn run(config: &Config) -> Result<()> {
         if report.is_online() {
             today.add(elapsed)?;
         }
+
+        let highlights = report.highlights();
 
         if is_due(&report, sent.as_ref()) {
             match report.send(config) {
@@ -515,6 +520,11 @@ fn run(config: &Config) -> Result<()> {
                     failing = true;
                 }
             }
+        }
+
+        if let Ok(control) = &control {
+            // The panel is only an extra, and hides itself when nothing arrives...
+            let _ = panel::show(control, config, highlights);
         }
 
         match stopped.recv_timeout(CHECK_EVERY) {

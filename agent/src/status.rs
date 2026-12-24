@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::config::{self, Config};
 use crate::control::Control;
@@ -216,11 +217,7 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
                 "unknown, the server did not answer",
                 "tidak diketahui, server tidak menjawab"
             ),
-            Ok(count) if control.shows_viewers => tr!("{count} watching", "{count} lagi liat"),
-            Ok(count) => tr!(
-                "{count} watching (private, not shown)",
-                "{count} lagi liat (privat, tidak ditampilkan)"
-            ),
+            Ok(count) => describe_viewers(control, count),
         },
     );
     row(tr!("Message", "Pesan"), note.unwrap_or_else(nothing));
@@ -262,15 +259,29 @@ fn viewers(config: &Config) -> Result<usize> {
         viewers: usize,
     }
 
-    let answer: Answer = client()
-        .get(format!("{}/api/viewers", config.server.trim_end_matches('/')))
+    Ok(ask_server::<Answer>(config, "/api/viewers")?.viewers)
+}
+
+pub fn describe_viewers(control: &Control, count: usize) -> String {
+    if control.shows_viewers {
+        tr!("{count} watching", "{count} lagi liat")
+    } else {
+        tr!(
+            "{count} watching (private, not shown)",
+            "{count} lagi liat (privat, tidak ditampilkan)"
+        )
+    }
+}
+
+/// Reads something only the owner may see.
+pub fn ask_server<T: DeserializeOwned>(config: &Config, path: &str) -> Result<T> {
+    Ok(client()
+        .get(format!("{}{path}", config.server.trim_end_matches('/')))
         .header("accept", "application/json")
         .header("authorization", format!("Bearer {}", config.token))
         .call()?
         .body_mut()
-        .read_json()?;
-
-    Ok(answer.viewers)
+        .read_json()?)
 }
 
 fn client() -> ureq::Agent {

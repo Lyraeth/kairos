@@ -190,6 +190,13 @@ impl Report {
         }
     }
 
+    /// The message and music it shares, for the owner's own panel.
+    pub fn highlights(&self) -> Vec<String> {
+        let music = self.music.as_ref().map(|music| format!("♪ {music}"));
+
+        self.note.clone().into_iter().chain(music).collect()
+    }
+
     pub fn is_online(&self) -> bool {
         self.state == State::Online
     }
