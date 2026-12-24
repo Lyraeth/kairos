@@ -59,7 +59,7 @@ kairos update
 
 It lists what is new, asks first, then pulls, builds, and installs the server and agent, and restarts the agent if it was running. It stops without touching anything when the repository has uncommitted changes or is not on `main`. If you moved the repository, add `--folder` with its new place once.
 
-Your settings are kept. Read the server's log with `journalctl --user -u kairos-server`.
+Your settings are kept, and pages that are already open reload by themselves when the page has changed. Read the server's log with `journalctl --user -u kairos-server`.
 
 ## Commands
 
@@ -112,7 +112,7 @@ kairos claude install
 
 It shows what it will add to `~/.claude/settings.json`, asks first, and keeps a backup next to the file. Your other hooks and settings stay as they are, and `kairos claude uninstall` removes only what it added. The hooks keep only the session's folder, state, and times on this computer, never prompts or file names.
 
-It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages and reset times. The rise since your last prompt covers your whole account, so other sessions and claude.ai count too. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
+It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages, the reset times, and when the 5-hour one rose. Those times stay on this computer, and the next window replaces them. The rise since your last prompt covers your whole account, so other sessions and claude.ai count too. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
 
 ```shell
 input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line
