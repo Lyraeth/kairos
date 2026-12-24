@@ -37,6 +37,7 @@ const offline: Omit<Presence, 'profile'> = {
 };
 
 const refreshMilliseconds = 10_000;
+const refreshedProps = ['presence', 'now', 'season'];
 
 // The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
 const silenceMilliseconds = 25_000;
@@ -372,6 +373,7 @@ function usePresence(initial: Snapshot, enabled: boolean) {
     const [streamed, setStreamed] = useState<Snapshot | null>(null);
     const [connection, setConnection] = useState<Connection>('connecting');
     const [attempt, setAttempt] = useState(0);
+    const wasInterrupted = useRef(false);
     const isStreaming = connection === 'connecting' || connection === 'live';
 
     useEffect(() => {
@@ -383,6 +385,7 @@ function usePresence(initial: Snapshot, enabled: boolean) {
         const reconnectAfter = (milliseconds: number) => {
             clearTimeout(retry);
             retry = setTimeout(() => {
+                wasInterrupted.current = true;
                 setConnection((current) => (current === 'live' ? 'polling' : current));
                 setAttempt((count) => count + 1);
             }, milliseconds);
@@ -393,7 +396,13 @@ function usePresence(initial: Snapshot, enabled: boolean) {
             setConnection('live');
             reconnectAfter(silenceMilliseconds);
         });
+        source.addEventListener('open', () => {
+            // The server may be back with a new version of the page, which only a request finds out.
+            if (wasInterrupted.current) router.reload({ only: refreshedProps });
+            wasInterrupted.current = false;
+        });
         source.addEventListener('error', () => {
+            wasInterrupted.current = true;
             setConnection((current) => (current === 'lost' ? current : 'polling'));
             reconnectAfter(refreshMilliseconds);
         });
@@ -408,7 +417,7 @@ function usePresence(initial: Snapshot, enabled: boolean) {
     const { start, stop } = usePoll(
         refreshMilliseconds,
         {
-            only: ['presence', 'now', 'season'],
+            only: refreshedProps,
             onSuccess: () => setConnection((current) => (current === 'lost' ? 'polling' : current)),
         },
         { autoStart: false },
@@ -426,7 +435,14 @@ function usePresence(initial: Snapshot, enabled: boolean) {
             setConnection((current) => (current === 'live' ? current : 'lost'));
             return false;
         };
-        const stopListening = [router.on('networkError', markLost), router.on('httpException', markLost)];
+        const stopListening = [
+            router.on('networkError', markLost),
+            router.on('httpException', markLost),
+            // Inertia leaves a new version alone when it finds one in the background.
+            router.on('location', (event) => {
+                if (event.detail.versionChange) window.location.reload();
+            }),
+        ];
 
         return () => stopListening.forEach((stopEvent) => stopEvent());
     }, []);
