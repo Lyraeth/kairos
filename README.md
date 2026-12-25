@@ -96,7 +96,9 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 
 ## Rooms
 
-A room shows what several people are doing on one page, which only its members can open. Any Kairos server can host rooms, next to the owner's own page. Create one on the server:
+A room shows what several people are doing on one page, which only its members can open. Any Kairos server can host rooms, next to the owner's own page. A server only for rooms needs no agent: clone the repository there and run `deploy/install.sh`, then [put it on the internet](#put-it-on-the-internet) and run `loginctl enable-linger` so it keeps running after you log out.
+
+Create a room on the server:
 
 ```shell
 cd ~/.local/share/kairos-server

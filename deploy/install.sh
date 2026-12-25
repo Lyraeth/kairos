@@ -12,11 +12,12 @@ agent_config="${XDG_CONFIG_HOME:-$HOME/.config}/kairos/config.toml"
 # Ask everything before the long build.
 if [[ ! -e "$app/.env" ]]; then
     token=$(sed -n 's/^token *= *"\(.*\)"$/\1/p' "$agent_config" 2>/dev/null || true)
-    [[ -n "$token" ]] || { echo "The agent's token was not found, run \`kairos init\` first." >&2; exit 1; }
+    # Without an agent on this computer, the server can still host rooms.
+    [[ -n "$token" ]] || echo "No agent is set up here, so this server only hosts rooms. For a page of your own, stop now and run \`kairos init\` first."
 
     url="${KAIROS_URL:-}"
     if [[ -z "$url" && -t 0 ]]; then
-        read -rp "Your page's public address, such as https://status.example.com [http://localhost:8001]: " url
+        read -rp "The server's public address, such as https://status.example.com [http://localhost:8001]: " url
     fi
     url="${url:-http://localhost:8001}"
     url="${url%/}"
@@ -58,7 +59,9 @@ ENV
     mv "$app/.env.new" "$app/.env"
 
     # `kairos init` points the agent at the development server.
-    sed -i 's|^server = "http://127.0.0.1:8000"$|server = "http://127.0.0.1:8001"|' "$agent_config"
+    if [[ -n "$token" ]]; then
+        sed -i 's|^server = "http://127.0.0.1:8000"$|server = "http://127.0.0.1:8001"|' "$agent_config"
+    fi
 fi
 
 # Everything in public/ except `hot`, which would point the page at the Vite dev server.

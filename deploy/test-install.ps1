@@ -41,6 +41,8 @@ try {
 
     kairos stop
     Assert ($LASTEXITCODE -eq 0) 'the agent should stop'
+    # The program that watches the agent ends just after it...
+    Get-Process kairos-background -ErrorAction SilentlyContinue | Wait-Process -Timeout 10
     Assert (-not (Get-Process kairos-background -ErrorAction SilentlyContinue)) 'nothing should keep running'
 }
 finally {
