@@ -73,6 +73,14 @@ async fn updates_are_only_accepted_from_this_computer(app: Application) {
         .assert_no_content();
 }
 
+#[laravel::test(app = production_app)]
+async fn room_members_can_send_from_other_computers(app: Application) {
+    app.put("https://status.example.com/api/rooms/kantor/presence")
+        .json(json!({ "state": "online" }))
+        .await
+        .assert_unauthorized();
+}
+
 #[laravel::test]
 async fn the_public_page_is_offline_without_an_agent(app: Application) {
     app.get("/")

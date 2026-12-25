@@ -13,7 +13,7 @@ const SEPARATOR: char = '\u{1f}';
 const LONGEST_SONG: Duration = Duration::from_secs(24 * 60 * 60);
 const SEEK_THRESHOLD: Duration = Duration::from_secs(1);
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Music {
     title: String,
     artist: Option<String>,

@@ -3,12 +3,14 @@ use laravel::{Application, inertia};
 
 use crate::http::middleware::{HandleInertiaRequests, LOCAL_HOSTS, refuse_public_hosts};
 use crate::presence::CurrentPresence;
+use crate::rooms::RoomActivity;
 use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_services(|app| {
             app.singleton(async |_| Ok(CurrentPresence::restore().await));
+            app.singleton(async |_| Ok(RoomActivity::default()));
         })
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).api(routes::api::routes).health("/up");

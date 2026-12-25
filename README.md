@@ -85,12 +85,40 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |
+| `kairos join <server> <code>` / `kairos leave <room>` | Join a [room](#rooms) with its invite code, or leave it |
+| `kairos room open` / `kairos room list` | Get a link that opens a room in your browser, or list the rooms you joined |
 | `kairos claude install` / `uninstall` | Add or remove the Claude Code hooks, after showing the changes; `--yes` skips the question |
 | `kairos codex install` / `uninstall` | The same for the Codex hooks |
 | `kairos update` | Get the newest version, and build and install it; `--yes` skips the question |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
 | `kairos dashboard` | Watch your limits, a chart of the 5-hour window, and the rest of your stats live in the terminal, with `p` to pause and `q` to quit |
-| `kairos preview` | Print exactly what is being sent |
+| `kairos preview` | Print exactly what is being sent; `--room` prints what rooms get |
+
+## Rooms
+
+A room shows what several people are doing on one page, which only its members can open. Any Kairos server can host rooms, next to the owner's own page. Create one on the server:
+
+```shell
+cd ~/.local/share/kairos-server
+./kairos-server rooms:create "Office"
+```
+
+It prints the command to share, with the invite code. Everyone who wants in runs it on their own computer after `kairos init`, and the running agent starts sending within seconds:
+
+```shell
+kairos join https://rooms.example.com office-k7f3m9q2xw4t
+kairos room open   # a link that signs your browser in
+```
+
+Members see what your page shows, except project names, Claude's limits and tokens, and your time online. `kairos preview --room` prints exactly that, `kairos pause` hides you in rooms too, and `kairos leave office` takes you out. The server saves the members' names and mascots, but never what they do.
+
+| Command on the server | Does |
+| --- | --- |
+| `rooms:list` / `rooms:members office` | List the rooms, or who is in one |
+| `rooms:invite office` | Replace the invite code; members stay |
+| `rooms:screen office` | Make a link that shows the room on a TV or other shared screen, replacing the old one; `--off` only removes it |
+| `rooms:remove office <id>` | Remove someone; replace the invite code too if they still know it |
+| `rooms:delete office` | Delete the room |
 
 ## Badge
 

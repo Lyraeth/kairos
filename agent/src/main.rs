@@ -10,6 +10,7 @@ mod panel;
 mod profile;
 mod prompt;
 mod report;
+mod rooms;
 mod sensors;
 mod service;
 mod sessions;
@@ -32,6 +33,7 @@ use crate::control::{Control, Note};
 use crate::language::{Language, tr};
 use crate::profile::{Mascot, Profile};
 use crate::report::Report;
+use crate::rooms::Rooms;
 use crate::sessions::Tool;
 use crate::status::{Delivery, RunningAgent};
 use crate::today::OnlineToday;
@@ -100,6 +102,20 @@ enum Command {
         #[command(subcommand)]
         action: AppAction,
     },
+    /// Join a room with its invite code
+    Join {
+        /// The room server's address
+        server: String,
+        /// The invite code
+        code: String,
+    },
+    /// Leave a room and stop sending to it
+    Leave { room: String },
+    /// Open or list your rooms
+    Room {
+        #[command(subcommand)]
+        action: RoomAction,
+    },
     /// Add or remove the Claude Code hooks
     Claude {
         #[command(subcommand)]
@@ -133,7 +149,22 @@ enum Command {
     /// Watch your stats live in this terminal
     Dashboard,
     /// Print exactly what is being sent
-    Preview,
+    Preview {
+        /// Print what rooms get instead
+        #[arg(long)]
+        room: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum RoomAction {
+    /// Get a link that opens the room in your browser
+    Open {
+        /// Not needed when you are in one room
+        room: Option<String>,
+    },
+    /// List the rooms you joined
+    List,
 }
 
 #[derive(Subcommand)]
@@ -287,6 +318,15 @@ fn main() -> Result<()> {
         }
         Command::Project { action } => project(action),
         Command::App { action } => app(action),
+        Command::Join { server, code } => {
+            Config::load()?;
+            rooms::join(&server, &code)
+        }
+        Command::Leave { room } => rooms::leave(&room),
+        Command::Room { action } => match action {
+            RoomAction::Open { room } => rooms::open(room.as_deref()),
+            RoomAction::List => rooms::list(),
+        },
         Command::Claude { action } => change_hooks(Tool::Claude, action),
         Command::Codex { action } => change_hooks(Tool::Codex, action),
         Command::Update { folder, yes } => update::run(folder, yes),
@@ -298,9 +338,12 @@ fn main() -> Result<()> {
         Command::Editor => editor::record(),
         Command::Web => web::serve(),
         Command::Dashboard => dashboard::show(),
-        Command::Preview => {
+        Command::Preview { room } => {
             let control = Control::load()?;
-            let report = Report::collect(&control, &Config::load()?);
+            let mut report = Report::collect(&control, &Config::load()?);
+            if room {
+                report = report.for_rooms();
+            }
             println!("{}", serde_json::to_string_pretty(&report)?);
             remind_if_paused(&control);
             Ok(())
@@ -478,6 +521,7 @@ fn run(config: &Config) -> Result<()> {
     let mut checked_at = Instant::now();
     let mut tokens = TokenCounter::new()?;
     let mut counted_at: Option<Instant> = None;
+    let mut rooms = Rooms::default();
 
     loop {
         if counted_at.is_none_or(|at| at.elapsed() >= COUNT_TOKENS_EVERY) {
@@ -501,6 +545,7 @@ fn run(config: &Config) -> Result<()> {
         }
 
         let highlights = report.highlights();
+        rooms.send(&report);
 
         if is_due(&report, sent.as_ref()) {
             match report.send(config) {
@@ -534,7 +579,10 @@ fn run(config: &Config) -> Result<()> {
 
         match stopped.recv_timeout(CHECK_EVERY) {
             Err(RecvTimeoutError::Timeout) => {}
-            _ => return Report::offline().send(config),
+            _ => {
+                rooms.say_goodbye();
+                return Report::offline().send(config);
+            }
         }
     }
 }

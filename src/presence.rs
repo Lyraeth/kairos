@@ -78,7 +78,7 @@ impl Drop for Viewer {
     }
 }
 
-struct Report {
+pub(crate) struct Report {
     presence: Presence,
     received_at: Timestamp,
 }
@@ -109,10 +109,7 @@ impl CurrentPresence {
             self.remember(profile).await?;
         }
 
-        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(Report {
-            presence,
-            received_at: laravel::now().timestamp(),
-        });
+        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(Report::new(presence));
         self.changes.send_replace(());
 
         Ok(())
@@ -178,11 +175,9 @@ impl CurrentPresence {
     pub fn get(&self) -> Presence {
         let mut latest = self.latest.lock().unwrap_or_else(PoisonError::into_inner);
 
-        latest.take_if(|report| report.has_expired() || matches!(report.presence.state, State::Offline));
+        latest.take_if(|report| report.is_over());
 
-        let presence = latest
-            .as_ref()
-            .map_or_else(Presence::offline, |report| report.presence.clone());
+        let presence = latest.as_ref().map_or_else(Presence::offline, Report::presence);
 
         Presence {
             profile: Some(self.profile()),
@@ -192,6 +187,22 @@ impl CurrentPresence {
 }
 
 impl Report {
+    pub(crate) fn new(presence: Presence) -> Self {
+        Self {
+            presence,
+            received_at: laravel::now().timestamp(),
+        }
+    }
+
+    pub(crate) fn presence(&self) -> Presence {
+        self.presence.clone()
+    }
+
+    /// Whether its sender went offline or was not heard from for too long.
+    pub(crate) fn is_over(&self) -> bool {
+        self.has_expired() || matches!(self.presence.state, State::Offline)
+    }
+
     fn has_expired(&self) -> bool {
         self.received_at.plus(EXPIRES_AFTER_SECONDS.seconds()).is_past()
     }
@@ -443,6 +454,26 @@ pub enum Scenario {
 impl Presence {
     pub fn offline() -> Self {
         Self::quiet(State::Offline)
+    }
+
+    /// Only what members of a room may see of each other, whatever the agent sent.
+    pub fn for_room(self) -> Self {
+        Self {
+            online_minutes_today: None,
+            limits: None,
+            tokens_today: None,
+            shows_viewers: None,
+            coding: self.coding.map(|coding| Coding {
+                is_private: coding.is_private || coding.project.is_some(),
+                project: None,
+                ..coding
+            }),
+            claude: self.claude.map(|assistant| Assistant {
+                project: None,
+                ..assistant
+            }),
+            ..self
+        }
     }
 
     pub fn sample(scenario: Scenario, mascot: Mascot) -> Self {

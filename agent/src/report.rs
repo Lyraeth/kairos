@@ -19,7 +19,7 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const LANGUAGE_LIMIT: usize = 50;
 
 /// Everything that leaves this computer.
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Report {
     profile: Option<Profile>,
     state: State,
@@ -36,13 +36,13 @@ pub struct Report {
     shows_viewers: bool,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 struct ActiveApp {
     name: String,
     since: Timestamp,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 struct Coding {
     project: Option<String>,
     is_private: bool,
@@ -51,7 +51,7 @@ struct Coding {
     since: Timestamp,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 struct Assistant {
     tool: Tool,
     activity: Activity,
@@ -59,7 +59,7 @@ struct Assistant {
     since: Timestamp,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum State {
     Online,
@@ -81,6 +81,26 @@ impl Report {
             music: None,
             app: None,
             shows_viewers: false,
+        }
+    }
+
+    /// What members of a room may see, which is less than the owner's own page can show.
+    pub fn for_rooms(&self) -> Self {
+        Self {
+            online_minutes_today: None,
+            limits: None,
+            tokens_today: None,
+            shows_viewers: false,
+            coding: self.coding.clone().map(|coding| Coding {
+                is_private: coding.is_private || coding.project.is_some(),
+                project: None,
+                ..coding
+            }),
+            claude: self.claude.clone().map(|assistant| Assistant {
+                project: None,
+                ..assistant
+            }),
+            ..self.clone()
         }
     }
 
@@ -391,6 +411,30 @@ mod tests {
         let private = editing("/work/client-x");
         assert!(!serde_json::to_string(&private).unwrap().contains("client-x"));
         assert!(private.coding.unwrap().is_private);
+    }
+
+    #[test]
+    fn rooms_get_no_project_names_or_usage() {
+        let mut report = editing("/work/kairos");
+        report.claude = Some(Assistant {
+            tool: Tool::Claude,
+            activity: Activity::Working,
+            project: Some("kairos".into()),
+            since: Timestamp::UNIX_EPOCH,
+        });
+        report.online_minutes_today = Some(320);
+        report.limits = Some(Limits::default());
+        report.tokens_today = Some(Tokens::default());
+
+        let shared = report.for_rooms();
+
+        assert!(!serde_json::to_string(&shared).unwrap().contains("kairos"));
+        let coding = shared.coding.unwrap();
+        assert!(coding.is_private);
+        assert_eq!(coding.editor.as_deref(), Some("VS Code"));
+        assert_eq!(shared.online_minutes_today, None);
+        assert_eq!(shared.limits, None);
+        assert_eq!(shared.tokens_today, None);
     }
 
     #[test]

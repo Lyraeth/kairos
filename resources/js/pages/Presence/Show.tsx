@@ -1,15 +1,15 @@
-import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { LanguageProvider, LanguageSwitch, useText } from '@/components/language';
-import { LanguageIcon, languageName } from '@/components/language-icon';
-import { mascots, type Pose } from '@/components/mascot';
+import { LanguageProvider, useText } from '@/components/language';
+import { mascots } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
+import { CodingDetails, Corners, Detail, elapsed, Footer, offline, poseFor, StateDot } from '@/components/presence';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { tabNumber } from '@/lib/tab';
-import { type Connection, type Text, toolNames } from '@/lib/text';
+import { useLive } from '@/lib/live';
+import { type Text, toolNames } from '@/lib/text';
 import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
 
 interface Snapshot {
@@ -24,23 +24,7 @@ interface Props extends Snapshot {
     preview?: boolean;
 }
 
-const offline: Omit<Presence, 'profile'> = {
-    state: 'offline',
-    online_minutes_today: null,
-    note: null,
-    coding: null,
-    claude: null,
-    limits: null,
-    tokens_today: null,
-    music: null,
-    app: null,
-};
-
-const refreshMilliseconds = 10_000;
 const refreshedProps = ['presence', 'now', 'season'];
-
-// The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
-const silenceMilliseconds = 25_000;
 
 const scenarios = ['online', 'coding', 'claude', 'codex', 'private', 'music', 'away', 'offline'];
 
@@ -54,7 +38,11 @@ export default function Show(props: Props) {
 
 function PresencePage({ preview = false, ...initial }: Props) {
     const text = useText();
-    const { presence, now, season, viewers, connection } = usePresence(initial, !preview);
+    const { presence, now, season, viewers, connection } = useLive(
+        initial,
+        preview ? null : '/presence/stream',
+        refreshedProps,
+    );
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
     const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
     const shownConnection = preview ? 'live' : connection;
@@ -267,74 +255,6 @@ function Limit({
     );
 }
 
-function CodingDetails({ coding }: { coding: NonNullable<Presence['coding']> }) {
-    const text = useText();
-    const { is_private, editor, language } = coding;
-    const project = coding.project ?? (is_private ? text.privateProject : null);
-    const details = [languageName(language), project && editor].filter(Boolean).join(' · ');
-
-    return (
-        <span className="flex gap-2.5">
-            <LanguageIcon id={language} className="mt-0.5 size-4 shrink-0" />
-            <span className="min-w-0">
-                {project ?? editor ?? text.privateProject}
-                {details && <Detail>{details}</Detail>}
-            </span>
-        </span>
-    );
-}
-
-function Detail({ children }: { children: ReactNode }) {
-    return <span className="block text-muted-foreground">{children}</span>;
-}
-
-function StateDot({ state }: { state: Presence['state'] }) {
-    const fill = { online: 'bg-primary', away: 'border border-primary', offline: 'border border-muted-foreground' };
-
-    return <span className={`size-2 ${fill[state]}`} />;
-}
-
-function Corners() {
-    return ['-top-1 -left-1', '-top-1 -right-1', '-bottom-1 -left-1', '-right-1 -bottom-1'].map((position) => (
-        <span key={position} aria-hidden="true" className={`absolute size-[7px] border bg-background ${position}`} />
-    ));
-}
-
-function Footer({ connection, viewers }: { connection: Connection; viewers: number | null }) {
-    const text = useText();
-
-    return (
-        <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-xs text-muted-foreground sm:px-8">
-            <span className="flex items-center gap-2">
-                <span
-                    aria-hidden="true"
-                    className={`size-1.5 ${connection === 'live' ? 'bg-primary motion-safe:animate-live' : 'bg-border'}`}
-                />
-                {text.connections[connection]}
-                {viewers !== null && <span className="tabular-nums">· {text.viewers(viewers)}</span>}
-            </span>
-            <span className="flex items-center gap-4">
-                <FooterLink href="https://github.com/Lyraeth/kairos">{text.madeWith}</FooterLink>
-                <FooterLink href="https://github.com/Lyraeth/kairos/issues">{text.feedback}</FooterLink>
-                <LanguageSwitch />
-            </span>
-        </footer>
-    );
-}
-
-function FooterLink({ href, children }: { href: string; children: ReactNode }) {
-    return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="py-1 underline decoration-border underline-offset-4 outline-ring hover:text-foreground hover:decoration-current focus-visible:outline-2"
-        >
-            {children}
-        </a>
-    );
-}
-
 function PreviewNav({ mascot }: { mascot: MascotKind }) {
     const { url } = usePage();
 
@@ -368,90 +288,6 @@ function PreviewNav({ mascot }: { mascot: MascotKind }) {
     );
 }
 
-/** Follows the live stream, and polls while the stream is unavailable. */
-function usePresence(initial: Snapshot, enabled: boolean) {
-    const [streamed, setStreamed] = useState<Snapshot | null>(null);
-    const [connection, setConnection] = useState<Connection>('connecting');
-    const [attempt, setAttempt] = useState(0);
-    const wasInterrupted = useRef(false);
-    const isStreaming = connection === 'connecting' || connection === 'live';
-
-    useEffect(() => {
-        if (!enabled) return;
-
-        const source = new EventSource(`/presence/stream?tab=${tabNumber()}`);
-        let retry: ReturnType<typeof setTimeout>;
-
-        const reconnectAfter = (milliseconds: number) => {
-            clearTimeout(retry);
-            retry = setTimeout(() => {
-                wasInterrupted.current = true;
-                setConnection((current) => (current === 'live' ? 'polling' : current));
-                setAttempt((count) => count + 1);
-            }, milliseconds);
-        };
-
-        source.addEventListener('update', (event: MessageEvent<string>) => {
-            setStreamed(JSON.parse(event.data) as Snapshot);
-            setConnection('live');
-            reconnectAfter(silenceMilliseconds);
-        });
-        source.addEventListener('open', () => {
-            // The server may be back with a new version of the page, which only a request finds out.
-            if (wasInterrupted.current) router.reload({ only: refreshedProps });
-            wasInterrupted.current = false;
-        });
-        source.addEventListener('error', () => {
-            wasInterrupted.current = true;
-            setConnection((current) => (current === 'lost' ? current : 'polling'));
-            reconnectAfter(refreshMilliseconds);
-        });
-        reconnectAfter(silenceMilliseconds);
-
-        return () => {
-            clearTimeout(retry);
-            source.close();
-        };
-    }, [enabled, attempt]);
-
-    const { start, stop } = usePoll(
-        refreshMilliseconds,
-        {
-            only: refreshedProps,
-            onSuccess: () => setConnection((current) => (current === 'lost' ? 'polling' : current)),
-        },
-        { autoStart: false },
-    );
-
-    useEffect(() => {
-        if (!enabled || isStreaming) return;
-
-        start();
-        return stop;
-    }, [enabled, isStreaming, start, stop]);
-
-    useEffect(() => {
-        const markLost = () => {
-            setConnection((current) => (current === 'live' ? current : 'lost'));
-            return false;
-        };
-        const stopListening = [
-            router.on('networkError', markLost),
-            router.on('httpException', markLost),
-            // Inertia leaves a new version alone when it finds one in the background.
-            router.on('location', (event) => {
-                if (event.detail.versionChange) window.location.reload();
-            }),
-        ];
-
-        return () => stopListening.forEach((stopEvent) => stopEvent());
-    }, []);
-
-    const isStreamNewer = streamed !== null && Date.parse(streamed.now) >= Date.parse(initial.now);
-
-    return { ...(isStreamNewer ? streamed : initial), connection };
-}
-
 /** Counts on its own between updates, by the server's clock because the visitor's may be wrong. */
 function useSecondsSince(since: string | null, now: string) {
     const [seconds, setSeconds] = useState(() => secondsBetween(since, Date.parse(now)));
@@ -473,19 +309,6 @@ function useSecondsSince(since: string | null, now: string) {
 
 function secondsBetween(since: string | null, now: number) {
     return since === null ? null : Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
-}
-
-function poseFor({ state, coding, music }: Presence): Pose {
-    if (state === 'offline') return 'sleeping';
-    if (state === 'away') return 'away';
-    if (coding) return 'typing';
-    return music ? 'music' : 'idle';
-}
-
-function elapsed(text: Text, since: string, now: string) {
-    const minutes = Math.max(0, Math.floor((Date.parse(now) - Date.parse(since)) / 60_000));
-
-    return minutes > 0 ? text.duration(minutes) : text.justNow;
 }
 
 function remaining(text: Text, until: string, now: string) {

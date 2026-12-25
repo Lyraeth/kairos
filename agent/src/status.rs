@@ -15,6 +15,7 @@ use crate::limits::{self, Limits, Window};
 use crate::pace::{self, Outlook, Pace};
 use crate::profile::Profile;
 use crate::report::Report;
+use crate::rooms::Membership;
 use crate::sensors;
 use crate::sessions::{self, Activity};
 use crate::today::OnlineToday;
@@ -200,6 +201,11 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             Ok(count) => describe_viewers(control, count),
         },
     );
+    let rooms = Membership::all()?;
+    if !rooms.is_empty() {
+        let addresses: Vec<_> = rooms.iter().map(Membership::address).collect();
+        row("Rooms", addresses.join(", "));
+    }
     row(tr!("Message", "Pesan"), describe_note(control).unwrap_or_else(nothing));
     row(tr!("Shown as", "Tampil"), visible_state(running, control, config));
 

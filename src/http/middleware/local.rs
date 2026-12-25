@@ -3,7 +3,7 @@ use laravel::prelude::*;
 
 pub const LOCAL_HOSTS: [&str; 2] = ["localhost", "127.0.0.1"];
 
-/// Hides the API from the public tunnel, since the agent runs on this computer.
+/// Hides the owner's API from the public tunnel, since their agent runs on this computer.
 #[middleware]
 pub async fn refuse_public_hosts(request: Request, next: Next) -> laravel::Result<Response> {
     // The raw header, because a visitor could forge the forwarded host that `request.host()` may use.

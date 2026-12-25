@@ -12,7 +12,7 @@ export interface LimitWindow {
 }
 
 export interface Presence {
-    profile: { name: string; mascot: MascotKind };
+    profile: { name: string; mascot: MascotKind; hats?: boolean };
     state: 'online' | 'away' | 'offline';
     online_minutes_today: number | null;
     note: string | null;
@@ -34,4 +34,10 @@ export interface Presence {
     tokens_today: { written: number; processed: number } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;
+}
+
+/** Someone in a room. */
+export interface Member {
+    id: string;
+    presence: Presence;
 }

@@ -43,6 +43,8 @@ export interface Text {
     madeWith: string;
     feedback: string;
     chooseLanguage: string;
+    membersOnline: (online: number, total: number) => string;
+    emptyRoom: string;
     greetMascot: string;
     /** Lines stay under about 36 characters, so they fit on one row on a phone. */
     mascotLines: (ai: string) => Record<Topic, [string, string, string]>;
@@ -107,6 +109,8 @@ const id: Text = {
     madeWith: 'dibuat dengan kairos',
     feedback: 'masukan',
     chooseLanguage: 'Pilih bahasa',
+    membersOnline: (online, total) => `${online} dari ${total} online`,
+    emptyRoom: 'Belum ada yang gabung.',
     greetMascot: 'Sapa mascot',
     mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
@@ -194,6 +198,8 @@ const en: Text = {
     madeWith: 'made with kairos',
     feedback: 'feedback',
     chooseLanguage: 'Choose a language',
+    membersOnline: (online, total) => `${online} of ${total} online`,
+    emptyRoom: 'Nobody has joined yet.',
     greetMascot: 'Greet the mascot',
     mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', "zzz... don't deploy yet..."],
