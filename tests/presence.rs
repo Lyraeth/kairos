@@ -86,6 +86,14 @@ async fn a_server_without_an_agent_opens_on_its_rooms(app: Application) {
     app.get("/").await.assert_redirect_to("/rooms");
 }
 
+#[laravel::test(app = app_without_token)]
+async fn redirects_stay_on_https_behind_a_proxy(app: Application) {
+    app.get("http://localhost/")
+        .header("x-forwarded-proto", "https")
+        .await
+        .assert_header("location", "https://localhost/rooms");
+}
+
 #[laravel::test(app = app_with_token)]
 async fn the_public_page_is_offline_until_the_agent_sends(app: Application) {
     app.get("/")

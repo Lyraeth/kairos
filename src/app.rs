@@ -22,6 +22,8 @@ pub fn configure() -> ApplicationBuilder {
                 .split_once("://")
                 .and_then(|(_, address)| address.split([':', '/']).next());
             middleware.trust_hosts(LOCAL_HOSTS.into_iter().chain(app_host));
+            // The tunnel or reverse proxy on this computer knows whether a visitor uses HTTPS...
+            middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.api(|api| {
                 api.prepend(refuse_public_hosts);
             });

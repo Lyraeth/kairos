@@ -45,7 +45,7 @@ The server starts at login. To start it at boot instead, run `loginctl enable-li
 
 The server listens only on `127.0.0.1:8001`. A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) makes it public without opening a port: point your hostname, the same one as in `APP_URL`, to `http://localhost:8001`.
 
-Any other reverse proxy works too, but it must pass on the original `Host` header (`proxy_set_header Host $host;` in nginx). The server uses it to hide `/api` from the internet.
+Any other reverse proxy works too, but it must pass on the original `Host` header (`proxy_set_header Host $host;` in nginx). The server uses it to hide the owner's part of `/api` from the internet. It must also say whether the visitor uses HTTPS (`proxy_set_header X-Forwarded-Proto $scheme;`) and send live updates right away (`proxy_buffering off;`).
 
 ### Add it to a phone
 
