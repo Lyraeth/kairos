@@ -54,8 +54,8 @@ function PresencePage({ preview = false, ...initial }: Props) {
             <Head title={`${profile.name} · ${text.states[state]}`} />
 
             <div className="flex min-h-dvh flex-col px-4 sm:px-8">
-                <main className="mx-auto flex w-full max-w-2xl grow flex-col justify-center border-x">
-                    <Card className="relative gap-0 rounded-none border-x-0 py-0 shadow-none">
+                <main className="mx-auto flex w-full max-w-2xl grow flex-col border-x">
+                    <Card className="relative my-auto gap-0 rounded-none border-x-0 py-0 shadow-none">
                         <Corners />
 
                         <header className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 sm:gap-x-8 sm:p-8">
@@ -148,7 +148,10 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         </Reveal>
                     </Card>
 
-                    <Footer connection={shownConnection} viewers={shownViewers} />
+                    <div className="relative -mt-px border-t">
+                        <Corners edge="top" />
+                        <Footer connection={shownConnection} viewers={shownViewers} />
+                    </div>
                 </main>
 
                 {preview && <PreviewNav mascot={profile.mascot} />}

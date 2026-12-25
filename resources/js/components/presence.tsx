@@ -45,8 +45,11 @@ export function StateDot({ state }: { state: Presence['state'] }) {
     return <span className={`size-2 ${fill[state]}`} />;
 }
 
-export function Corners() {
-    return ['-top-1 -left-1', '-top-1 -right-1', '-bottom-1 -left-1', '-right-1 -bottom-1'].map((position) => (
+const topCorners = ['-top-1 -left-1', '-top-1 -right-1'];
+const bottomCorners = ['-bottom-1 -left-1', '-right-1 -bottom-1'];
+
+export function Corners({ edge }: { edge?: 'top' }) {
+    return (edge === 'top' ? topCorners : [...topCorners, ...bottomCorners]).map((position) => (
         <span key={position} aria-hidden="true" className={`absolute size-[7px] border bg-background ${position}`} />
     ));
 }
