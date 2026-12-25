@@ -11,7 +11,10 @@ use crate::language::tr;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// The server of the owner's own page, empty when they only share with rooms.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub server: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
     pub away_after_minutes: u64,
 }
@@ -29,20 +32,37 @@ impl Config {
         Ok(path()?.exists())
     }
 
+    pub fn has_page(&self) -> bool {
+        !self.server.is_empty()
+    }
+
     pub fn create() -> Result<PathBuf> {
-        let path = path()?;
-        let config = Self {
+        Self {
             server: "http://127.0.0.1:8000".into(),
             token: random_token()?,
             away_after_minutes: 5,
-        };
+        }
+        .write_new()
+    }
+
+    pub fn create_without_page() -> Result<PathBuf> {
+        Self {
+            server: String::new(),
+            token: String::new(),
+            away_after_minutes: 5,
+        }
+        .write_new()
+    }
+
+    fn write_new(&self) -> Result<PathBuf> {
+        let path = path()?;
 
         fs::create_dir_all(directory()?)?;
         private_file()
             .create_new(true)
             .open(&path)
             .with_context(|| tr!("could not create {}", "tidak bisa membuat {}"; path.display()))?
-            .write_all(toml::to_string(&config)?.as_bytes())?;
+            .write_all(toml::to_string(self)?.as_bytes())?;
 
         Ok(path)
     }

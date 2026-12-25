@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod autostart;
 mod config;
 mod control;
 mod dashboard;
@@ -6,12 +8,14 @@ mod hooks;
 mod language;
 mod limits;
 mod pace;
+#[cfg(target_os = "linux")]
 mod panel;
 mod profile;
 mod prompt;
 mod report;
 mod rooms;
 mod sensors;
+#[cfg_attr(windows, path = "service_windows.rs")]
 mod service;
 mod sessions;
 mod status;
@@ -23,7 +27,7 @@ mod web;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use std::{env, fs, io, panic, process, thread};
+use std::{env, io, panic, process, thread};
 
 use anyhow::{Context, Result, ensure};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
@@ -319,7 +323,7 @@ fn main() -> Result<()> {
         Command::Project { action } => project(action),
         Command::App { action } => app(action),
         Command::Join { server, code } => {
-            Config::load()?;
+            prepare_for_rooms()?;
             rooms::join(&server, &code)
         }
         Command::Leave { room } => rooms::leave(&room),
@@ -365,9 +369,10 @@ fn exit_quietly_when_output_closes() {
     let report = panic::take_hook();
 
     panic::set_hook(Box::new(move |panic| {
-        let is_closed_output = panic
-            .payload_as_str()
-            .is_some_and(|message| message.starts_with("failed printing to") && message.contains("Broken pipe"));
+        // Windows words it in its own language, with one of several error codes...
+        let is_closed_output = panic.payload_as_str().is_some_and(|message| {
+            message.starts_with("failed printing to") && (cfg!(windows) || message.contains("Broken pipe"))
+        });
         if is_closed_output {
             process::exit(0);
         }
@@ -389,6 +394,20 @@ fn init() -> Result<()> {
         return change(|control| control.profile = Some(profile));
     }
 
+    // The server only runs on Linux, so a page of one's own can't be on this computer...
+    if cfg!(windows) {
+        let path = Config::create_without_page()?;
+        save(|control| {
+            control.profile = Some(profile);
+            Ok(())
+        })?;
+        println!(
+            "{}",
+            tr!("Configuration created at {}. Join a room with `kairos join`.", "Konfigurasi dibuat di {}. Gabung ke room dengan `kairos join`."; path.display())
+        );
+        return Ok(());
+    }
+
     let path = Config::create()?;
     let mut control = Control::load()?;
     control.profile = Some(profile);
@@ -408,10 +427,29 @@ fn init() -> Result<()> {
     Ok(())
 }
 
+/// Lets someone who only wants to share with rooms join without `kairos init`.
+fn prepare_for_rooms() -> Result<()> {
+    if Config::exists()? {
+        return Config::load().map(drop);
+    }
+
+    let profile = match Control::load()?.profile {
+        Some(profile) => profile,
+        None => Profile::ask(Profile::default(), &mut io::stdin().lock(), &mut io::stdout())?,
+    };
+    Config::create_without_page()?;
+    save(|control| {
+        control.profile = Some(profile);
+        Ok(())
+    })?;
+
+    Ok(())
+}
+
 fn project(action: ProjectAction) -> Result<()> {
     let resolve = |folder: Option<PathBuf>| -> Result<PathBuf> {
         let folder = folder.map_or_else(env::current_dir, Ok)?;
-        Ok(fs::canonicalize(&folder).unwrap_or(folder))
+        Ok(control::real_folder(&folder).unwrap_or(folder))
     };
 
     match action {
@@ -503,14 +541,26 @@ fn app(action: AppAction) -> Result<()> {
 fn run(config: &Config) -> Result<()> {
     let _running = RunningAgent::claim()?;
     let (stop, stopped) = mpsc::channel();
+    #[cfg(windows)]
+    service::when_asked_to_stop(stop.clone())?;
     ctrlc::set_handler(move || {
         let _ = stop.send(());
     })?;
 
-    println!(
-        "{}",
-        tr!("The agent is running and sends to {}. Press Ctrl+C to stop.", "Agent jalan, mengirim ke {}. Tekan Ctrl+C untuk berhenti."; config.server)
-    );
+    if config.has_page() {
+        println!(
+            "{}",
+            tr!("The agent is running and sends to {}. Press Ctrl+C to stop.", "Agent jalan, mengirim ke {}. Tekan Ctrl+C untuk berhenti."; config.server)
+        );
+    } else {
+        println!(
+            "{}",
+            tr!(
+                "The agent is running and sends to your rooms. Press Ctrl+C to stop.",
+                "Agent jalan, mengirim ke room kamu. Tekan Ctrl+C untuk berhenti."
+            )
+        );
+    }
     if let Ok(control) = Control::load() {
         remind_if_paused(&control);
     }
@@ -544,8 +594,12 @@ fn run(config: &Config) -> Result<()> {
             today.add(elapsed)?;
         }
 
+        #[cfg(target_os = "linux")]
         let highlights = report.highlights();
-        rooms.send(&report);
+        let is_in_rooms = rooms.send(&report);
+        if is_in_rooms && !config.has_page() {
+            Delivery::record()?;
+        }
 
         if is_due(&report, sent.as_ref()) {
             match report.send(config) {
@@ -554,7 +608,9 @@ fn run(config: &Config) -> Result<()> {
                         eprintln!("{}", tr!("Connected to the server again.", "Terhubung lagi ke server."));
                     }
                     failing = false;
-                    Delivery::record()?;
+                    if config.has_page() {
+                        Delivery::record()?;
+                    }
                     sent = Some((report, Instant::now()));
                 }
                 Err(error) => {
@@ -572,7 +628,8 @@ fn run(config: &Config) -> Result<()> {
             }
         }
 
-        if let Ok(control) = &control {
+        #[cfg(target_os = "linux")]
+        if let (Ok(control), true) = (&control, config.has_page()) {
             // The panel is only an extra, and hides itself when nothing arrives...
             let _ = panel::show(control, config, highlights);
         }
@@ -599,7 +656,11 @@ fn change(apply: impl FnOnce(&mut Control)) -> Result<()> {
     })?;
 
     send_saved(&control)?;
-    println!("{}", tr!("Saved and sent.", "Tersimpan dan terkirim."));
+    if Config::load()?.has_page() {
+        println!("{}", tr!("Saved and sent.", "Tersimpan dan terkirim."));
+    } else {
+        println!("{}", tr!("Saved.", "Tersimpan."));
+    }
     remind_if_paused(&control);
 
     Ok(())

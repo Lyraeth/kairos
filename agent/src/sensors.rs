@@ -1,12 +1,21 @@
+#[cfg(windows)]
+mod windows;
+
 use std::fmt;
+#[cfg(not(windows))]
 use std::process::Command;
 use std::time::Duration;
 
+#[cfg(not(windows))]
 use anyhow::Result;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+#[cfg(windows)]
+pub use self::windows::{focused_app, idle_time, music};
+
 const TEXT_LIMIT: usize = 300;
+#[cfg(not(windows))]
 const SEPARATOR: char = '\u{1f}';
 
 /// Live streams can claim to be absurdly long.
@@ -42,15 +51,13 @@ impl Music {
         })
     }
 
-    /// Takes microseconds, as players report them. Players that don't know their position report zero.
-    fn with_progress(self, position: &str, length: &str, now: Timestamp) -> Self {
-        let parse = |text: &str| text.parse().ok().map(Duration::from_micros);
-        let position = parse(position).filter(|position| !position.is_zero());
-        let length = parse(length).filter(|length| length.as_secs() > 0 && *length <= LONGEST_SONG);
+    /// Players that don't know their position or length report zero.
+    fn with_progress(self, position: Duration, length: Duration, now: Timestamp) -> Self {
+        let is_length_known = length.as_secs() > 0 && length <= LONGEST_SONG;
 
         Self {
-            started_at: position.and_then(|position| now.checked_sub(position).ok()),
-            length_seconds: length.map(|length| length.as_secs()),
+            started_at: (!position.is_zero()).then(|| now.checked_sub(position).ok()).flatten(),
+            length_seconds: is_length_known.then_some(length.as_secs()),
             ..self
         }
     }
@@ -78,6 +85,7 @@ impl fmt::Display for Music {
     }
 }
 
+#[cfg(not(windows))]
 pub fn music() -> Option<Music> {
     let format = [
         "{{status}}",
@@ -109,7 +117,7 @@ pub fn idle_time() -> Duration {
     .unwrap_or_default()
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn idle_time() -> Duration {
     Duration::ZERO
 }
@@ -130,7 +138,7 @@ pub fn focused_app() -> Result<Option<FocusedApp>> {
     }))
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn focused_app() -> Result<Option<FocusedApp>> {
     Ok(None)
 }
@@ -139,11 +147,6 @@ pub fn focused_app() -> Result<Option<FocusedApp>> {
 #[cfg(target_os = "linux")]
 pub fn show_panel(panel: &str) -> Result<()> {
     ask_extension("ShowPanel", &(panel,))
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn show_panel(_: &str) -> Result<()> {
-    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -181,6 +184,7 @@ where
     })
 }
 
+#[cfg(not(windows))]
 fn playing(players: &str, now: Timestamp) -> Option<Music> {
     players.lines().find_map(|player| {
         let mut fields = player.split(SEPARATOR);
@@ -191,11 +195,16 @@ fn playing(players: &str, now: Timestamp) -> Option<Music> {
 
         let music = Music::new(fields.next()?, fields.next()?)?;
 
-        Some(music.with_progress(fields.next()?, fields.next()?, now))
+        Some(music.with_progress(microseconds(fields.next()?), microseconds(fields.next()?), now))
     })
 }
 
-#[cfg(test)]
+#[cfg(not(windows))]
+fn microseconds(text: &str) -> Duration {
+    text.parse().map(Duration::from_micros).unwrap_or_default()
+}
+
+#[cfg(all(test, not(windows)))]
 mod tests {
     use super::*;
 
@@ -223,7 +232,7 @@ mod tests {
     fn song(position: &str, length: &str) -> Music {
         Music::new("Resonance", "HOME")
             .unwrap()
-            .with_progress(position, length, now())
+            .with_progress(microseconds(position), microseconds(length), now())
     }
 
     #[test]

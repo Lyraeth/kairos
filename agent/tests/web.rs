@@ -127,6 +127,8 @@ fn changes_are_saved_even_while_the_server_is_down() {
 fn projects_can_be_allowed_and_made_private_again() {
     let web = Web::start("web-projects");
     let folder = fs::canonicalize(&web.home).unwrap();
+    // Windows adds a prefix that people and other programs leave out...
+    let folder = folder.to_str().unwrap().trim_start_matches(r"\\?\");
 
     let (_, settings) = web.change(json!({ "change": "add_project", "folder": folder, "name": "" }));
     assert_eq!(

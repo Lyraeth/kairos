@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
+use std::{fs, io};
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -15,21 +15,37 @@ use crate::sensors::FocusedApp;
 const NOTE_LIMIT: usize = 140;
 const PROJECT_LIMIT: usize = 100;
 const APP_LIMIT: usize = 100;
-const EDITORS: [&str; 14] = [
+const EDITORS: [&str; 30] = [
+    "clion64",
     "code",
+    "code - insiders",
     "code_code",
     "codium",
     "com.microsoft.vscode",
     "com.visualstudio.code",
     "com.vscodium.codium",
     "cursor",
+    "datagrip64",
     "dev.zed.zed",
+    "devenv",
     "emacs",
+    "goland64",
+    "idea64",
+    "notepad++",
     "nvim",
     "org.gnome.builder",
+    "phpstorm64",
+    "pycharm64",
+    "rider64",
+    "rubymine64",
+    "rustrover64",
+    "studio64",
     "sublime_text",
     "vim",
+    "vscodium",
+    "webstorm64",
     "windsurf",
+    "zed",
 ];
 
 /// What the owner chose to share, changed by the CLI and read by the running agent.
@@ -52,7 +68,7 @@ pub struct Control {
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,
-    /// Apps that may be shown publicly, by the identifier GNOME gives them.
+    /// Apps that may be shown publicly, by the identifier GNOME gives them, or the name of their program on Windows.
     pub apps: BTreeMap<String, AllowedApp>,
     /// Shows every app that is not hidden, instead of only the allowed ones.
     pub shows_all_apps: bool,
@@ -161,9 +177,32 @@ impl Control {
     pub fn project_name(&self, folder: &Path) -> Option<&str> {
         folder
             .ancestors()
-            .find_map(|ancestor| self.projects.get(ancestor))
-            .map(String::as_str)
+            .find_map(|ancestor| {
+                self.projects
+                    .iter()
+                    .find(|(allowed, _)| is_same_folder(allowed, ancestor))
+            })
+            .map(|(_, name)| name.as_str())
     }
+}
+
+/// The full address of a folder that exists, as other programs write it.
+pub fn real_folder(folder: &Path) -> io::Result<PathBuf> {
+    let folder = fs::canonicalize(folder)?;
+    // Windows answers with a prefix that editors and AI tools leave out...
+    let plain = folder
+        .to_str()
+        .and_then(|folder| folder.strip_prefix(r"\\?\"))
+        .filter(|folder| cfg!(windows) && !folder.starts_with("UNC"));
+
+    Ok(plain.map_or_else(|| folder.clone(), PathBuf::from))
+}
+
+/// Windows ignores case, and programs there disagree about it.
+fn is_same_folder(one: &Path, other: &Path) -> bool {
+    let lowercase = |folder: &Path| PathBuf::from(folder.to_string_lossy().to_lowercase());
+
+    one == other || (cfg!(windows) && lowercase(one) == lowercase(other))
 }
 
 impl Note {
@@ -260,6 +299,19 @@ mod tests {
         assert_eq!(control.project_name(Path::new("/work/secret")), Some("sesuatu"));
         assert_eq!(control.project_name(Path::new("/work/kairos-client")), None);
         assert_eq!(control.project_name(Path::new("/work")), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn folders_match_however_a_program_writes_them() {
+        let mut control = Control::default();
+        control.allow_project(r"C:\Work\Kairos".into(), None).unwrap();
+
+        for folder in [r"c:\work\kairos\agent", "C:/Work/Kairos"] {
+            assert_eq!(control.project_name(Path::new(folder)), Some("Kairos"));
+        }
+        let folder = real_folder(Path::new(r"C:\windows")).unwrap();
+        assert!(!folder.to_string_lossy().starts_with(r"\\"));
     }
 
     fn focused(id: &str, name: &str) -> FocusedApp {

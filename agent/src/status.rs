@@ -50,7 +50,7 @@ impl RunningAgent {
     }
 }
 
-/// The last time the server accepted a report from the running agent.
+/// The last time the server, or a room for someone without a page, accepted a report from the running agent.
 pub struct Delivery;
 
 impl Delivery {
@@ -109,7 +109,9 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
     );
     row(
         "Server",
-        if server_is_up(config) {
+        if !config.has_page() {
+            tr!("no page of your own, only rooms", "tanpa halaman pribadi, cuma room")
+        } else if server_is_up(config) {
             tr!("connected", "terhubung")
         } else {
             tr!("unreachable", "tidak bisa dihubungi")
@@ -191,16 +193,18 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
         tr!("Today", "Hari ini"),
         if control.shows_today { online } else { hidden(online) },
     );
-    row(
-        tr!("Viewers", "Penonton"),
-        match viewers(config) {
-            Err(_) => tr!(
-                "unknown, the server did not answer",
-                "tidak diketahui, server tidak menjawab"
-            ),
-            Ok(count) => describe_viewers(control, count),
-        },
-    );
+    if config.has_page() {
+        row(
+            tr!("Viewers", "Penonton"),
+            match viewers(config) {
+                Err(_) => tr!(
+                    "unknown, the server did not answer",
+                    "tidak diketahui, server tidak menjawab"
+                ),
+                Ok(count) => describe_viewers(control, count),
+            },
+        );
+    }
     let rooms = Membership::all()?;
     if !rooms.is_empty() {
         let addresses: Vec<_> = rooms.iter().map(Membership::address).collect();

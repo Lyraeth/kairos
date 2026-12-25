@@ -125,7 +125,7 @@ impl Snapshot {
             name: control.profile.clone().unwrap_or_default().name,
             shown_as: status::visible_state(is_running, &control, &config),
             is_running,
-            is_connected: viewers.is_some() || status::server_is_up(&config),
+            is_connected: !config.has_page() || viewers.is_some() || status::server_is_up(&config),
             is_paused: control.paused,
             limits,
             shows_limits: control.shows_limits,

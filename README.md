@@ -13,7 +13,7 @@ You host it yourself. An agent on your computer reads what is going on and sends
 
 ## Requirements
 
-Kairos runs on Linux with systemd, and the server and agent run on the same computer. To build it you need Rust 1.99 or newer and Node.js 22.18+, 24.11+, or 26+.
+Kairos runs on Linux with systemd, and the server and agent run on the same computer. On Windows only the agent runs, to [share with rooms](#windows). To build it you need Rust 1.99 or newer and Node.js 22.18+, 24.11+, or 26+.
 
 The rest is optional, and whatever is missing just doesn't show:
 
@@ -103,7 +103,7 @@ cd ~/.local/share/kairos-server
 ./kairos-server rooms:create "Office"
 ```
 
-It prints the command to share, with the invite code. Everyone who wants in runs it on their own computer after `kairos init`, and the running agent starts sending within seconds:
+It prints the command to share, with the invite code. Everyone who wants in runs it on their own computer, and the running agent starts sending within seconds. They need no page or server of their own:
 
 ```shell
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
@@ -119,6 +119,18 @@ Members see what your page shows, except project names, Claude's limits and toke
 | `rooms:screen office` | Make a link that shows the room on a TV or other shared screen, replacing the old one; `--off` only removes it |
 | `rooms:remove office <id>` | Remove someone; replace the invite code too if they still know it |
 | `rooms:delete office` | Delete the room |
+
+### Windows
+
+The agent also runs on Windows 10 and 11, without a server. There is no installer yet, so build it with Rust 1.99 or newer:
+
+```powershell
+cargo install --path agent --features background
+kairos join https://rooms.example.com office-k7f3m9q2xw4t
+kairos start
+```
+
+It reads the focused app, how long you have been idle, and what plays from Windows itself, so it needs no extension. Apps stay private until you allow them, or show them all with `kairos app auto on`. `kairos start` runs it without a window, now and at every login, and `kairos stop` ends that. `kairos update` doesn't work on Windows yet.
 
 ## Badge
 

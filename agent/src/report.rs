@@ -185,7 +185,12 @@ impl Report {
         }
     }
 
+    /// Sends it to the owner's own page, if they have one.
     pub fn send(&self, config: &Config) -> Result<()> {
+        if !config.has_page() {
+            return Ok(());
+        }
+
         let client: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(SEND_TIMEOUT))
             .max_redirects(0)
@@ -210,6 +215,7 @@ impl Report {
         }
     }
 
+    #[cfg(target_os = "linux")]
     /// The message and music it shares, for the owner's own panel.
     pub fn highlights(&self) -> Vec<String> {
         let music = self.music.as_ref().map(|music| format!("♪ {music}"));

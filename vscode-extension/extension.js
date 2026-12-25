@@ -43,7 +43,7 @@ function report() {
     if (message === lastReport) return;
     lastReport = message;
 
-    const agent = spawn(agentPath(), ['editor'], { stdio: ['pipe', 'ignore', 'ignore'] });
+    const agent = spawn(agentPath(), ['editor'], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
     agent.on('error', () => {});
     agent.stdin.on('error', () => {});
     agent.stdin.end(message);

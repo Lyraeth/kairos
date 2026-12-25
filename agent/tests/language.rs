@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 fn home(name: &str) -> PathBuf {
     let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -45,6 +45,8 @@ fn commands_are_in_english_until_another_language_is_chosen() {
 #[cfg(unix)]
 #[test]
 fn a_reader_that_stops_early_is_not_an_error() {
+    use std::process::Stdio;
+
     let mut kairos = Command::new("sh")
         .args(["-c", "sleep 0.1; exec \"$0\" mascot", env!("CARGO_BIN_EXE_kairos")])
         .env("XDG_CONFIG_HOME", home("closed-output"))

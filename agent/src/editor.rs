@@ -56,7 +56,7 @@ impl EditorUse {
 impl EditorContext {
     fn is_from(&self, app_id: &str) -> bool {
         let id = app_id.to_lowercase();
-        let is_vscode = self.editor == "vscode" && id.starts_with("code");
+        let is_vscode = self.editor.starts_with("vscode") && id.starts_with("code");
 
         !self.editor.is_empty() && (is_vscode || id.contains(&self.editor))
     }

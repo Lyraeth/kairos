@@ -8,6 +8,15 @@ publish = false
 name = "kairos"
 path = "src/main.rs"
 
+# Only Windows needs it, so other installs leave it out...
+[[bin]]
+name = "kairos-background"
+path = "src/bin/kairos-background.rs"
+required-features = ["background"]
+
+[features]
+background = []
+
 # Stands apart from the web application so it builds without the server...
 [workspace]
 
@@ -26,3 +35,18 @@ ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "6"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.101"
+features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Control",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]

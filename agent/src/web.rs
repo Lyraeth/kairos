@@ -1,14 +1,14 @@
+use std::env;
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use std::{env, fs};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use serde::{Deserialize, Serialize};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 use crate::config::{self, Config};
-use crate::control::{Control, Note};
+use crate::control::{Control, Note, real_folder};
 use crate::language::{Language, tr};
 use crate::profile::{Mascot, Profile};
 use crate::today::OnlineToday;
@@ -295,7 +295,7 @@ fn existing_folder(folder: &str) -> Result<PathBuf> {
         )
     );
 
-    let path = fs::canonicalize(path).with_context(|| tr!("the folder was not found", "folder tidak ditemukan"))?;
+    let path = real_folder(&path).with_context(|| tr!("the folder was not found", "folder tidak ditemukan"))?;
     ensure!(path.is_dir(), tr!("that is not a folder", "itu bukan folder"));
 
     Ok(path)

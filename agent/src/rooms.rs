@@ -108,15 +108,19 @@ struct Delivery {
 }
 
 impl Rooms {
-    /// Reads the rooms again every time, so joining and leaving need no restart.
-    pub fn send(&mut self, report: &Report) {
+    /// Reads the rooms again every time, so joining and leaving need no restart. Returns whether one got the report.
+    pub fn send(&mut self, report: &Report) -> bool {
         let memberships = match Membership::all() {
             Ok(memberships) => memberships,
-            Err(error) => return eprintln!("{error:#}"),
+            Err(error) => {
+                eprintln!("{error:#}");
+                return false;
+            }
         };
         self.deliveries
             .retain(|token, _| memberships.iter().any(|membership| membership.token == *token));
         let report = report.for_rooms();
+        let mut is_delivered = false;
 
         for membership in memberships {
             let delivery = self.deliveries.entry(membership.token.clone()).or_default();
@@ -134,6 +138,7 @@ impl Rooms {
                     }
                     delivery.failed_at = None;
                     delivery.accepted = Some((report.clone(), Instant::now()));
+                    is_delivered = true;
                 }
                 Err(error) => {
                     if delivery.failed_at.is_none() {
@@ -146,6 +151,8 @@ impl Rooms {
                 }
             }
         }
+
+        is_delivered
     }
 
     /// Tells the rooms that heard from this computer that it stops, once and without retrying.
@@ -230,8 +237,8 @@ pub fn join(server: &str, code: &str) -> Result<()> {
     println!(
         "{}",
         tr!(
-            "Its members see what your page shows, except project names, Claude's limits and tokens, and your time online. Check it with `kairos preview --room`.",
-            "Anggotanya melihat yang tampil di halamanmu, kecuali nama project, limit dan token Claude, dan total online. Cek dengan `kairos preview --room`."
+            "Its members see your name, mascot, status message, music, app, and whether you code or work with an AI, but no project names, Claude limits or tokens, or time online. Check it with `kairos preview --room`.",
+            "Anggotanya melihat nama, mascot, pesan status, musik, aplikasi, dan apakah kamu lagi ngoding atau kerja bareng AI, tapi tidak nama project, limit dan token Claude, atau total online. Cek dengan `kairos preview --room`."
         )
     );
     println!(

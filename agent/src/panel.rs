@@ -29,6 +29,7 @@ struct Page {
     address: String,
 }
 
+#[cfg(target_os = "linux")]
 /// Shows the current page in GNOME's top bar, when the extension is there.
 pub fn show(control: &Control, config: &Config, highlights: Vec<String>) -> Result<()> {
     // Without the extension there is no need to bother the server...

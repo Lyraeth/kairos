@@ -430,7 +430,7 @@ fn records(command: &str) -> bool {
 fn only_records(command: &str) -> bool {
     command
         .strip_suffix(" limits record")
-        .is_some_and(|program| is_kairos(program.trim_matches('\'')) && !program.contains([';', '|', '&']))
+        .is_some_and(|program| is_kairos(program.trim_matches(['\'', '"'])) && !program.contains([';', '|', '&']))
 }
 
 fn is_kairos(program: &str) -> bool {
@@ -443,6 +443,16 @@ fn record_command(executable: &str) -> String {
 
 /// The program as a shell needs it, quoted only when it has to be.
 fn quoted(executable: &str) -> String {
+    if cfg!(windows) {
+        // Git Bash reads a backslash as an escape, and these quotes work in cmd too...
+        let executable = executable.replace('\\', "/");
+        return if executable.contains(' ') {
+            format!("\"{executable}\"")
+        } else {
+            executable
+        };
+    }
+
     let is_plain = executable
         .chars()
         .all(|character| character.is_ascii_alphanumeric() || "/._-".contains(character));
