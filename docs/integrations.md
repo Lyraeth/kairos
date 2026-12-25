@@ -1,0 +1,54 @@
+# Claude Code, Codex, and extensions
+
+[← Back to the README](../README.md)
+
+Run the commands for the two extensions from the kairos repository.
+
+## Claude Code
+
+To show Claude Code activity, run:
+
+```shell
+kairos claude install
+```
+
+It shows what it will add to `~/.claude/settings.json`, asks first, and keeps a backup next to the file. Your other hooks and settings stay as they are, and `kairos claude uninstall` removes only what it added. The hooks keep only the session's folder, state, and times on this computer, never prompts or file names.
+
+It also records Claude's 5-hour and weekly limits through the status line, keeping only the percentages, the reset times, and when the 5-hour one rose. Those times stay on this computer, and the next window replaces them. The rise since your last prompt covers your whole account, so other sessions and claude.ai count too. If you already have a status line, it is left alone, so add this to the start of its `command` yourself:
+
+```shell
+input=$(cat); printf '%s' "$input" | kairos limits record; # the rest of your status line
+```
+
+## Codex
+
+To show Codex activity, run:
+
+```shell
+kairos codex install
+```
+
+It adds hooks to `~/.codex/hooks.json` with the same care, and `kairos codex uninstall` removes them. Codex skips new hooks until you trust them, so open Codex afterwards, run `/hooks`, and trust the ones from kairos. Do it again if Codex asks after they change.
+
+The limits and tokens on the page are still only Claude's. When several sessions are active, the page shows one of them, and one that is working goes before one that waits.
+
+## GNOME
+
+The GNOME extension tells kairos which app is focused. It also puts your mascot in the top bar: click it to see what your page shows and how many people are watching, open the page, or pause sharing. Install it, then log out and back in:
+
+```shell
+gnome-extensions pack gnome-extension --extra-source=panel.js --out-dir /tmp --force
+gnome-extensions install --force /tmp/kairos@lyraeth.shell-extension.zip
+gnome-extensions enable kairos@lyraeth   # after logging back in
+```
+
+`kairos update` leaves the extension alone, so run the first two commands again after an update that changes it.
+
+## VS Code
+
+To show the project and language open in VS Code, install the extension in `vscode-extension/`. It never sends file names.
+
+```shell
+(cd vscode-extension && npx @vscode/vsce package --out /tmp/kairos.vsix)
+code --install-extension /tmp/kairos.vsix
+```
