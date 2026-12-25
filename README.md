@@ -122,15 +122,19 @@ Members see what your page shows, except project names, Claude's limits and toke
 
 ### Windows
 
-The agent also runs on Windows 10 and 11, without a server. There is no installer yet, so build it with Rust 1.99 or newer:
+The agent also runs on Windows 10 and 11, without a server. Install it in PowerShell, which needs no administrator:
 
 ```powershell
-cargo install --path agent --features background
+irm https://github.com/Lyraeth/kairos/releases/latest/download/install.ps1 | iex
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
 kairos start
 ```
 
-It reads the focused app, how long you have been idle, and what plays from Windows itself, so it needs no extension. Apps stay private until you allow them, or show them all with `kairos app auto on`. `kairos start` runs it without a window, now and at every login, and `kairos stop` ends that. `kairos update` doesn't work on Windows yet.
+It reads the focused app, how long you have been idle, and what plays from Windows itself, so it needs no extension. Apps stay private until you allow them, or show them all with `kairos app auto on`. `kairos start` runs it without a window, now and at every login, and `kairos stop` ends that. `kairos update` installs the newest release.
+
+To remove it, run `kairos leave` for each room and `kairos stop`, then delete `%LOCALAPPDATA%\Programs\Kairos` and `%APPDATA%\kairos`.
+
+A release is made by pushing a tag such as `v0.2.0`. GitHub then builds the Windows agent and publishes it with the installer.
 
 ## Badge
 

@@ -1,0 +1,25 @@
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: write
+
+jobs:
+    windows:
+        name: Windows agent
+        runs-on: windows-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - name: Build
+              run: ./deploy/package.ps1
+
+            - name: Publish
+              run: gh release create $env:GITHUB_REF_NAME --verify-tag --generate-notes (Get-ChildItem dist).FullName
+              env:
+                  GH_TOKEN: ${{ github.token }}

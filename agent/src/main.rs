@@ -21,6 +21,7 @@ mod sessions;
 mod status;
 mod today;
 mod tokens;
+#[cfg_attr(windows, path = "update_windows.rs")]
 mod update;
 mod web;
 

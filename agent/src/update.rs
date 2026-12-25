@@ -19,13 +19,6 @@ struct Repository {
 
 /// Pulls the newest version, then builds and installs whatever is not current yet.
 pub fn run(folder: Option<PathBuf>, is_confirmed: bool) -> Result<()> {
-    ensure!(
-        !cfg!(windows),
-        tr!(
-            "update does not work on Windows yet, install the newest version by hand",
-            "update belum bisa di Windows, pasang versi terbaru secara manual"
-        )
-    );
     let repository = Repository::open(folder)?;
     repository.ensure_untouched()?;
 

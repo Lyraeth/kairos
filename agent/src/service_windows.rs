@@ -91,11 +91,6 @@ pub fn stop() -> Result<()> {
     Ok(())
 }
 
-/// Only used by `kairos update`, which can't run on Windows.
-pub fn restart_if_running() -> Result<()> {
-    Ok(())
-}
-
 /// Reports it when `kairos stop` asks this agent to stop.
 pub fn when_asked_to_stop(stop: Sender<()>) -> Result<()> {
     // SAFETY: the name is a constant that ends in a zero.

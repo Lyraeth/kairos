@@ -90,6 +90,16 @@ jobs:
             - name: Test
               run: cargo test --features background
 
+            - name: Build a release
+              working-directory: .
+              run: ./deploy/package.ps1
+
+            # Windows PowerShell is what people have, and it is older than the one used elsewhere here...
+            - name: Install, run, and update it
+              working-directory: .
+              shell: powershell
+              run: ./deploy/test-install.ps1
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
