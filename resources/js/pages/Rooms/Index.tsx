@@ -1,7 +1,7 @@
 import { Head, Link, usePoll } from '@inertiajs/react';
 
-import { LanguageProvider, LanguageSwitch, useText } from '@/components/language';
-import { Corners } from '@/components/presence';
+import { LanguageProvider, useText } from '@/components/language';
+import { Corners, Footer } from '@/components/presence';
 import { useNewestVersion } from '@/lib/live';
 
 interface Props {
@@ -29,10 +29,10 @@ function RoomsPage({ rooms }: Props) {
             <Head title={text.rooms} />
 
             <div className="flex min-h-dvh flex-col px-4 sm:px-8">
-                <main className="mx-auto flex w-full max-w-2xl grow flex-col justify-center border-x">
-                    <h1 className="p-5 font-pixel text-4xl leading-none sm:p-8 sm:text-5xl">{text.rooms}</h1>
+                <main className="mx-auto flex w-full max-w-2xl grow flex-col border-x">
+                    <h1 className="mt-auto p-5 font-pixel text-4xl leading-none sm:p-8 sm:text-5xl">{text.rooms}</h1>
 
-                    <div className="relative border-y bg-card">
+                    <div className="relative mb-auto border-y bg-card">
                         <Corners />
                         {rooms.length === 0 && (
                             <div className="grid gap-3 p-5 text-sm text-pretty text-muted-foreground sm:p-8">
@@ -73,9 +73,7 @@ function RoomsPage({ rooms }: Props) {
                         </ul>
                     </div>
 
-                    <footer className="flex justify-end px-5 py-3 text-xs text-muted-foreground sm:px-8">
-                        <LanguageSwitch />
-                    </footer>
+                    <Footer connection="polling" viewers={null} />
                 </main>
             </div>
         </>

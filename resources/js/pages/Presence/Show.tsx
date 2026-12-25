@@ -148,10 +148,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
                         </Reveal>
                     </Card>
 
-                    <div className="relative -mt-px border-t">
-                        <Corners edge="top" />
-                        <Footer connection={shownConnection} viewers={shownViewers} />
-                    </div>
+                    <Footer connection={shownConnection} viewers={shownViewers} />
                 </main>
 
                 {preview && <PreviewNav mascot={profile.mascot} />}

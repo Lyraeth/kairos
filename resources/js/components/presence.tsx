@@ -58,7 +58,8 @@ export function Footer({ connection, viewers }: { connection: Connection; viewer
     const text = useText();
 
     return (
-        <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 text-xs text-muted-foreground sm:px-8">
+        <footer className="relative -mt-px flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-5 py-3 text-xs text-muted-foreground sm:px-8">
+            <Corners edge="top" />
             <span className="flex items-center gap-2">
                 <span
                     aria-hidden="true"
