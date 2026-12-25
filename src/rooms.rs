@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
-use crate::presence::{Presence, Profile, Report};
+use crate::presence::{Presence, Profile, Report, State};
 
 const FOLDER: &str = "rooms";
 const MAX_MEMBERS: usize = 100;
@@ -344,6 +344,16 @@ impl RoomActivity {
                 }
             })
             .collect())
+    }
+
+    /// How many members are online, and how many there are.
+    pub async fn count(&self, room: &Room) -> laravel::Result<(usize, usize)> {
+        let members = self.members(room).await?;
+        let online = members
+            .iter()
+            .filter(|member| matches!(member.presence.state, State::Online));
+
+        Ok((online.count(), members.len()))
     }
 
     /// Returns `None` while too many browsers follow the room.

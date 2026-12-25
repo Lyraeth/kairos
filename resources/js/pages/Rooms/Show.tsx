@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { LanguageProvider, useText } from '@/components/language';
@@ -49,7 +49,15 @@ function RoomPage(initial: Props) {
             <div className="flex min-h-dvh flex-col px-4 sm:px-8">
                 <main className="mx-auto flex w-full max-w-7xl grow flex-col border-x">
                     <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 p-5 sm:p-8">
-                        <h1 className="font-pixel text-4xl leading-none wrap-anywhere sm:text-5xl">{room.name}</h1>
+                        <div className="grid min-w-0 gap-3">
+                            <Link
+                                href="/rooms"
+                                className="justify-self-start text-xs text-muted-foreground underline decoration-border underline-offset-4 outline-ring hover:text-foreground hover:decoration-current focus-visible:outline-2"
+                            >
+                                {text.allRooms}
+                            </Link>
+                            <h1 className="font-pixel text-4xl leading-none wrap-anywhere sm:text-5xl">{room.name}</h1>
+                        </div>
                         <p className="text-sm text-muted-foreground tabular-nums">
                             {text.membersOnline(online, shown.length)}
                         </p>

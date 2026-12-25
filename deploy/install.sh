@@ -9,6 +9,19 @@ app="$HOME/.local/share/kairos-server"
 units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 agent_config="${XDG_CONFIG_HOME:-$HOME/.config}/kairos/config.toml"
 
+npm_version=$(npm --version)
+if (( ${npm_version%%.*} < 10 )); then
+    cat >&2 <<TEXT
+npm $npm_version is too old to read this repository's package-lock.json. Install npm 10 for yourself, outside the repository:
+
+    cd ~ && npm install -g --prefix ~/.local npm@10
+    export PATH="\$HOME/.local/bin:\$PATH"
+
+Add the second line to your shell's startup file too, then run this again.
+TEXT
+    exit 1
+fi
+
 # Ask everything before the long build.
 if [[ ! -e "$app/.env" ]]; then
     token=$(sed -n 's/^token *= *"\(.*\)"$/\1/p' "$agent_config" 2>/dev/null || true)

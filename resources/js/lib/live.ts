@@ -9,6 +9,17 @@ const refreshMilliseconds = 10_000;
 // The server sends something at least every 10 seconds, so a longer silence means the connection is dead.
 const silenceMilliseconds = 25_000;
 
+/** Loads the page again once the server has a new version, which Inertia leaves alone in the background. */
+export function useNewestVersion() {
+    useEffect(
+        () =>
+            router.on('location', (event) => {
+                if (event.detail.versionChange) window.location.reload();
+            }),
+        [],
+    );
+}
+
 /**
  * Follows the live stream, and polls the given props while the stream is unavailable.
  *
@@ -19,6 +30,7 @@ export function useLive<Snapshot extends { now: string }>(initial: Snapshot, str
     const [connection, setConnection] = useState<Connection>('connecting');
     const [attempt, setAttempt] = useState(0);
     const wasInterrupted = useRef(false);
+    useNewestVersion();
     const isStreaming = connection === 'connecting' || connection === 'live';
 
     useEffect(() => {
@@ -86,10 +98,6 @@ export function useLive<Snapshot extends { now: string }>(initial: Snapshot, str
                 // Someone removed from a room should see that, instead of the last status of everyone in it.
                 if (event.detail.response.status === 403) window.location.reload();
                 return markLost();
-            }),
-            // Inertia leaves a new version alone when it finds one in the background.
-            router.on('location', (event) => {
-                if (event.detail.versionChange) window.location.reload();
             }),
         ];
 

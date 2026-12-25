@@ -18,6 +18,7 @@ pub fn routes(route: &mut Router) {
         .get("/site.webmanifest", web_manifest::show)
         .without_middleware::<StartSession>()
         .without_middleware::<PreventRequestForgery>();
+    route.get("/rooms", rooms::index);
     route.get("/rooms/{room}", rooms::show);
     route.get("/rooms/{room}/stream", room_stream::show);
     route.get("/rooms/{room}/enter/{key}", room_entries::show);

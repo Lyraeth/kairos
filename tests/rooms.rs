@@ -252,3 +252,42 @@ async fn rooms_are_managed_from_the_console(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_list_names_only_rooms_the_browser_may_open(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (_, code) = Room::create("Kantor").await?.unwrap();
+    Room::create("Rahasia").await?.unwrap();
+    let token = join(&app, &code, "Budi").await;
+    let browser = enter(&app, &token).await;
+    app.put("/api/rooms/kantor/presence")
+        .token(&token)
+        .json(json!({ "state": "online" }))
+        .await
+        .assert_no_content();
+
+    app.get("/rooms")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Rooms/Index")
+        .equals("rooms", json!([]));
+    let listed = json!([{ "slug": "kantor", "name": "Kantor", "online": 1, "total": 1 }]);
+    app.get("/rooms")
+        .with_cookies_from(&browser)
+        .await
+        .assert_inertia()
+        .equals("rooms", listed);
+
+    app.delete("/api/rooms/kantor/member")
+        .token(&token)
+        .await
+        .assert_no_content();
+    app.get("/rooms")
+        .with_cookies_from(&browser)
+        .await
+        .assert_inertia()
+        .equals("rooms", json!([]));
+
+    Ok(())
+}

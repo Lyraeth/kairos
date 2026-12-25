@@ -45,6 +45,10 @@ export interface Text {
     chooseLanguage: string;
     membersOnline: (online: number, total: number) => string;
     emptyRoom: string;
+    rooms: string;
+    allRooms: string;
+    /** Goes before the command that opens a room. */
+    noRooms: string;
     greetMascot: string;
     /** Lines stay under about 36 characters, so they fit on one row on a phone. */
     mascotLines: (ai: string) => Record<Topic, [string, string, string]>;
@@ -111,6 +115,9 @@ const id: Text = {
     chooseLanguage: 'Pilih bahasa',
     membersOnline: (online, total) => `${online} dari ${total} online`,
     emptyRoom: 'Belum ada yang gabung.',
+    rooms: 'Room',
+    allRooms: 'semua room',
+    noRooms: 'Belum ada room yang kebuka di browser ini. Kalau kamu anggota, ambil link masuknya di komputermu:',
     greetMascot: 'Sapa mascot',
     mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', 'zzz... jangan deploy dulu...'],
@@ -200,6 +207,9 @@ const en: Text = {
     chooseLanguage: 'Choose a language',
     membersOnline: (online, total) => `${online} of ${total} online`,
     emptyRoom: 'Nobody has joined yet.',
+    rooms: 'Rooms',
+    allRooms: 'all rooms',
+    noRooms: 'No room is open in this browser yet. If you are a member, get a link on your computer:',
     greetMascot: 'Greet the mascot',
     mascotLines: (ai) => ({
         asleep: ['zzz', 'zzz... semicolon... zzz', "zzz... don't deploy yet..."],

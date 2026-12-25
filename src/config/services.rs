@@ -6,3 +6,10 @@ pub struct Agent {
     #[env("KAIROS_TOKEN")]
     pub token: Option<String>,
 }
+
+impl Agent {
+    /// Without a token nobody can send to the owner's page, so the server is only there for rooms.
+    pub fn has_page(&self) -> bool {
+        self.token.as_deref().is_some_and(|token| !token.is_empty())
+    }
+}

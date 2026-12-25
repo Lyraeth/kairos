@@ -81,8 +81,13 @@ async fn room_members_can_send_from_other_computers(app: Application) {
         .assert_unauthorized();
 }
 
-#[laravel::test]
-async fn the_public_page_is_offline_without_an_agent(app: Application) {
+#[laravel::test(app = app_without_token)]
+async fn a_server_without_an_agent_opens_on_its_rooms(app: Application) {
+    app.get("/").await.assert_redirect_to("/rooms");
+}
+
+#[laravel::test(app = app_with_token)]
+async fn the_public_page_is_offline_until_the_agent_sends(app: Application) {
     app.get("/")
         .await
         .assert_ok()

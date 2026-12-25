@@ -13,7 +13,7 @@ You host it yourself. An agent on your computer reads what is going on and sends
 
 ## Requirements
 
-Kairos runs on Linux with systemd, and the server and agent run on the same computer. On Windows only the agent runs, to [share with rooms](#windows). To build it you need Rust 1.99 or newer and Node.js 22.18+, 24.11+, or 26+.
+Kairos runs on Linux with systemd, and the server and agent run on the same computer. On Windows only the agent runs, to [share with rooms](#windows). To build it you need Rust 1.99 or newer and Node.js 22.18+, 24.11+, or 26+, with npm 10 or newer. Ubuntu packages an older npm, and `deploy/install.sh` tells you how to get a newer one.
 
 The rest is optional, and whatever is missing just doesn't show:
 
@@ -111,6 +111,8 @@ It prints the command to share, with the invite code. Everyone who wants in runs
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
 kairos room open   # a link that signs your browser in
 ```
+
+The browser remembers the rooms it opened and lists them at `/rooms`, which is also the front page of a server that only hosts rooms.
 
 Members see what your page shows, except project names, Claude's limits and tokens, and your time online. `kairos preview --room` prints exactly that, `kairos pause` hides you in rooms too, and `kairos leave office` takes you out. The server saves the members' names and mascots, but never what they do.
 
