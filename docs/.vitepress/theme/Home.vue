@@ -1,43 +1,17 @@
 <script setup lang="ts">
-import { withBase } from 'vitepress';
+import { useData, withBase } from 'vitepress';
 import { computed, ref } from 'vue';
 
+import { homeText } from './home-text';
 import { data as mascots } from './mascots.data';
 
-const guides = [
-    {
-        goal: 'Your own page',
-        title: 'Install it on Linux',
-        detail: 'A server and an agent, on one computer',
-        link: '/install',
-    },
-    {
-        goal: "A friend's room",
-        title: 'Join from Windows or Linux',
-        detail: 'Only the agent, and an invite code',
-        link: '/rooms#join-a-room',
-    },
-    {
-        goal: 'A room for others',
-        title: 'Host it on your server',
-        detail: 'One page that only its members can open',
-        link: '/rooms#host-a-room',
-    },
-];
-
-const facts = [
-    { label: 'Shows', text: 'Your project, Claude Code or Codex, music, and the focused app' },
-    { label: 'Never sends', text: 'File names, window titles, or prompts' },
-    { label: 'Private', text: 'Every project and app, until you allow its name' },
-    { label: 'Keeps', text: 'Only what is going on now, never a history' },
-];
-
-const lines = ['click me if you dare', 'read the docs, I wrote none', 'one more bug, promise', 'it works on my laptop'];
+const { lang } = useData();
+const text = computed(() => homeText[lang.value]);
 
 const names = Object.keys(mascots);
 const mascot = ref('fox');
 const turn = ref(0);
-const line = computed(() => lines[turn.value % lines.length]);
+const line = computed(() => text.value.lines[turn.value % text.value.lines.length]);
 const button = ref<HTMLButtonElement>();
 
 function greet() {
@@ -63,7 +37,7 @@ function greet() {
                             <path d="M1 0h6v1h-2v2h-2v2h-2z" class="card-fill" />
                         </svg>
                     </p>
-                    <button ref="button" type="button" class="mascot" aria-label="Greet the mascot" @click="greet">
+                    <button ref="button" type="button" class="mascot" :aria-label="text.greet" @click="greet">
                         <svg
                             viewBox="0 -2 18 16"
                             shape-rendering="crispEdges"
@@ -73,16 +47,16 @@ function greet() {
                     </button>
                     <div class="intro">
                         <h1>Kairos</h1>
-                        <p>A small public page that shows what you are doing right now. You host it yourself.</p>
+                        <p>{{ text.tagline }}</p>
                         <div class="actions">
-                            <a :href="withBase('/install')" class="primary">Get started</a>
+                            <a :href="withBase(text.guides[0].link)" class="primary">{{ text.start }}</a>
                             <a href="https://github.com/Lyraeth/kairos">GitHub</a>
                         </div>
                     </div>
                 </header>
 
-                <nav aria-label="Guides">
-                    <a v-for="guide in guides" :key="guide.link" :href="withBase(guide.link)" class="row">
+                <nav :aria-label="text.guidesLabel">
+                    <a v-for="guide in text.guides" :key="guide.link" :href="withBase(guide.link)" class="row">
                         <span class="label">{{ guide.goal }}</span>
                         <span>{{ guide.title }}<small>{{ guide.detail }}</small></span>
                         <span class="arrow" aria-hidden="true">-&gt;</span>
@@ -90,13 +64,13 @@ function greet() {
                 </nav>
 
                 <dl>
-                    <div v-for="fact in facts" :key="fact.label" class="row">
+                    <div v-for="fact in text.facts" :key="fact.label" class="row">
                         <dt class="label">{{ fact.label }}</dt>
                         <dd>{{ fact.text }}</dd>
                     </div>
                 </dl>
 
-                <div class="mascots" role="group" aria-label="Choose a mascot">
+                <div class="mascots" role="group" :aria-label="text.chooseMascot">
                     <button
                         v-for="name in names"
                         :key="name"
@@ -116,8 +90,8 @@ function greet() {
             </div>
 
             <footer>
-                <span>MIT license</span>
-                <a href="https://github.com/Lyraeth/kairos/issues">feedback</a>
+                <span>{{ text.license }}</span>
+                <a href="https://github.com/Lyraeth/kairos/issues">{{ text.feedback }}</a>
             </footer>
         </div>
     </div>
