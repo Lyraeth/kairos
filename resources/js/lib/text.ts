@@ -60,7 +60,7 @@ export interface Text {
 }
 
 const id: Text = {
-    states: { online: 'Online', away: 'Away', offline: 'Offline' },
+    states: { online: 'Online', away: 'AFK', offline: 'Offline' },
     connections: {
         connecting: 'Menyambung',
         live: 'Live',
@@ -152,7 +152,7 @@ const id: Text = {
 };
 
 const en: Text = {
-    states: { online: 'Online', away: 'Away', offline: 'Offline' },
+    states: { online: 'Online', away: 'AFK', offline: 'Offline' },
     connections: {
         connecting: 'Connecting',
         live: 'Live',

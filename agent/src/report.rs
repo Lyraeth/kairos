@@ -217,7 +217,7 @@ impl Report {
     pub fn describe_state(&self) -> &'static str {
         match self.state {
             State::Online => "online",
-            State::Away => "away",
+            State::Away => "AFK",
             State::Offline => "offline",
         }
     }
