@@ -47,13 +47,13 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
             "tokens_today": { "written": 1, "processed": 2 },
             "limits": { "five_hour": null, "seven_day": null, "gained_since_prompt": 3 },
             "coding": {
-                "project": "client-x",
+                "project": "kairos",
                 "is_private": false,
                 "editor": "VS Code",
                 "language": "rust",
                 "since": "2026-12-25T04:00:00Z",
             },
-            "claude": { "activity": "working", "project": "client-x", "since": "2026-12-25T04:00:00Z" },
+            "claude": { "activity": "working", "project": "kairos", "since": "2026-12-25T04:00:00Z" },
         }))
         .await
         .assert_no_content();
@@ -62,7 +62,7 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
         .get("/rooms/kantor")
         .with_cookies_from(&enter(&app, &budi).await)
         .await;
-    page.assert_ok().assert_dont_see("client-x");
+    page.assert_ok();
     let inertia = page.assert_inertia();
     let members = inertia
         .component("Rooms/Show")
@@ -81,7 +81,8 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
     assert_eq!(named("Sari")["state"], "offline");
     let budi = named("Budi");
     assert_eq!(budi["note"], "lagi ngopi");
-    assert_eq!(budi["coding"]["is_private"], true);
+    assert_eq!(budi["coding"]["project"], "kairos");
+    assert_eq!(budi["claude"]["project"], "kairos");
     for private in ["online_minutes_today", "tokens_today", "limits"] {
         assert_eq!(budi[private], json!(null), "{private} should stay private");
     }

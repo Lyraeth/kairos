@@ -183,6 +183,8 @@ enum ProjectAction {
     },
     /// Make it private again
     Remove { folder: Option<PathBuf> },
+    /// Name the allowed projects in rooms too, or not
+    Rooms { visibility: Visibility },
     /// List the allowed projects
     List,
 }
@@ -347,7 +349,7 @@ fn main() -> Result<()> {
             let control = Control::load()?;
             let mut report = Report::collect(&control, &Config::load()?);
             if room {
-                report = report.for_rooms();
+                report = report.for_rooms(control.names_projects_in_rooms);
             }
             println!("{}", serde_json::to_string_pretty(&report)?);
             remind_if_paused(&control);
@@ -464,6 +466,9 @@ fn project(action: ProjectAction) -> Result<()> {
             change(|control| {
                 control.projects.remove(&folder);
             })
+        }
+        ProjectAction::Rooms { visibility } => {
+            change(|control| control.names_projects_in_rooms = visibility == Visibility::On)
         }
         ProjectAction::List => {
             for (folder, name) in Control::load()?.projects {
@@ -597,7 +602,10 @@ fn run(config: &Config) -> Result<()> {
 
         #[cfg(target_os = "linux")]
         let highlights = report.highlights();
-        let is_in_rooms = rooms.send(&report);
+        let is_in_rooms = rooms.send(
+            &report,
+            control.as_ref().is_ok_and(|control| control.names_projects_in_rooms),
+        );
         if is_in_rooms && !config.has_page() {
             Delivery::record()?;
         }

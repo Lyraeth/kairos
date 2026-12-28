@@ -68,6 +68,8 @@ pub struct Control {
     pub note: Option<Note>,
     /// Project folders that may be named publicly, with the name to show.
     pub projects: BTreeMap<PathBuf, String>,
+    /// Names those projects in rooms too, instead of only on the owner's own page.
+    pub names_projects_in_rooms: bool,
     /// Apps that may be shown publicly, by the identifier GNOME gives them, or the name of their program on Windows.
     pub apps: BTreeMap<String, AllowedApp>,
     /// Shows every app that is not hidden, instead of only the allowed ones.

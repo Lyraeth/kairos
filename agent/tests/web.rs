@@ -136,6 +136,10 @@ fn projects_can_be_allowed_and_made_private_again() {
         json!([{ "folder": folder, "name": "web-projects" }])
     );
 
+    assert_eq!(settings["room_projects"], false);
+    let (_, settings) = web.change(json!({ "change": "room_projects", "on": true }));
+    assert_eq!(settings["room_projects"], true);
+
     let (_, settings) = web.change(json!({ "change": "remove_project", "folder": folder }));
     assert_eq!(settings["projects"], json!([]));
 }

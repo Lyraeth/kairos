@@ -209,6 +209,17 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
     if !rooms.is_empty() {
         let addresses: Vec<_> = rooms.iter().map(Membership::address).collect();
         row("Rooms", addresses.join(", "));
+        row(
+            tr!("Projects", "Project"),
+            if control.names_projects_in_rooms {
+                tr!(
+                    "the allowed ones are named in rooms",
+                    "yang diizinkan tampil namanya di room"
+                )
+            } else {
+                tr!("private in rooms", "privat di room")
+            },
+        );
     }
     row(tr!("Message", "Pesan"), describe_note(control).unwrap_or_else(nothing));
     row(tr!("Shown as", "Tampil"), visible_state(running, control, config));

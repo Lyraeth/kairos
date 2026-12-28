@@ -36,6 +36,7 @@ enum Change {
     Viewers { on: bool },
     Seasons { on: bool },
     AllApps { on: bool },
+    RoomProjects { on: bool },
     AddProject { folder: String, name: Option<String> },
     RemoveProject { folder: PathBuf },
     RemoveApp { id: String },
@@ -57,6 +58,7 @@ struct Settings {
     viewers: bool,
     seasons: bool,
     all_apps: bool,
+    room_projects: bool,
     online_minutes: u64,
     projects: Vec<Project>,
     apps: Vec<App>,
@@ -211,6 +213,7 @@ impl Change {
             Self::Viewers { on } => control.shows_viewers = on,
             Self::Seasons { on } => control.profile.get_or_insert_default().set_hats(on),
             Self::AllApps { on } => control.shows_all_apps = on,
+            Self::RoomProjects { on } => control.names_projects_in_rooms = on,
             Self::AddProject { folder, name } => {
                 let name = name.filter(|name| !name.trim().is_empty());
                 control.allow_project(existing_folder(&folder)?, name)?;
@@ -256,6 +259,7 @@ impl Settings {
             viewers: control.shows_viewers,
             seasons: control.profile.as_ref().is_none_or(Profile::has_hats),
             all_apps: control.shows_all_apps,
+            room_projects: control.names_projects_in_rooms,
             online_minutes: OnlineToday::load().minutes(),
             profile: control.profile.unwrap_or_default(),
             projects: control

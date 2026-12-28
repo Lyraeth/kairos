@@ -37,6 +37,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | Command | Does |
 | --- | --- |
 | `kairos project add` / `remove` / `list` | Choose which project folders may be named; every other one shows as private |
+| `kairos project rooms on` / `off` | Name those projects in [rooms](rooms.md) too, or only on your own page; off at first |
 | `kairos app auto on` / `off` | Show every focused app and recognise editors, or only the allowed ones |
 | `kairos app hide` / `unhide` | Never show an app, given its name |
 | `kairos app add` / `remove` / `list` | Choose which apps may be shown; `--editor` also counts one as coding |

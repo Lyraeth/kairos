@@ -85,22 +85,29 @@ impl Report {
     }
 
     /// What members of a room may see, which is less than the owner's own page can show.
-    pub fn for_rooms(&self) -> Self {
-        Self {
+    pub fn for_rooms(&self, names_projects: bool) -> Self {
+        let shared = Self {
             online_minutes_today: None,
             limits: None,
             tokens_today: None,
             shows_viewers: false,
-            coding: self.coding.clone().map(|coding| Coding {
+            ..self.clone()
+        };
+        if names_projects {
+            return shared;
+        }
+
+        Self {
+            coding: shared.coding.map(|coding| Coding {
                 is_private: coding.is_private || coding.project.is_some(),
                 project: None,
                 ..coding
             }),
-            claude: self.claude.clone().map(|assistant| Assistant {
+            claude: shared.claude.map(|assistant| Assistant {
                 project: None,
                 ..assistant
             }),
-            ..self.clone()
+            ..shared
         }
     }
 
@@ -420,7 +427,7 @@ mod tests {
     }
 
     #[test]
-    fn rooms_get_no_project_names_or_usage() {
+    fn rooms_get_no_usage_and_name_projects_only_when_switched_on() {
         let mut report = editing("/work/kairos");
         report.claude = Some(Assistant {
             tool: Tool::Claude,
@@ -432,7 +439,7 @@ mod tests {
         report.limits = Some(Limits::default());
         report.tokens_today = Some(Tokens::default());
 
-        let shared = report.for_rooms();
+        let shared = report.for_rooms(false);
 
         assert!(!serde_json::to_string(&shared).unwrap().contains("kairos"));
         let coding = shared.coding.unwrap();
@@ -441,6 +448,16 @@ mod tests {
         assert_eq!(shared.online_minutes_today, None);
         assert_eq!(shared.limits, None);
         assert_eq!(shared.tokens_today, None);
+
+        let named = report.for_rooms(true);
+
+        let coding = named.coding.unwrap();
+        assert_eq!(coding.project.as_deref(), Some("kairos"));
+        assert!(!coding.is_private);
+        assert_eq!(named.claude.unwrap().project.as_deref(), Some("kairos"));
+        assert_eq!(named.online_minutes_today, None);
+        assert_eq!(named.limits, None);
+        assert_eq!(named.tokens_today, None);
     }
 
     #[test]

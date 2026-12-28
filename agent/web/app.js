@@ -53,6 +53,8 @@ const indonesian = {
     'Except the ones hidden below': 'Kecuali yang disembunyikan di bawah',
     'Projects that may be named': 'Project yang namanya boleh tampil',
     'Every other project shows as "private project".': 'Project lain tampil sebagai "project privat".',
+    'Show these names in rooms too': 'Tampilkan nama ini di room juga',
+    'Off, rooms see every project as private': 'Kalau mati, semua project tampil privat di room',
     'Name to show': 'Nama yang tampil',
     'folder name': 'nama folder',
     Allow: 'Izinkan',

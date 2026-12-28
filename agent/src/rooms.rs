@@ -109,7 +109,7 @@ struct Delivery {
 
 impl Rooms {
     /// Reads the rooms again every time, so joining and leaving need no restart. Returns whether one got the report.
-    pub fn send(&mut self, report: &Report) -> bool {
+    pub fn send(&mut self, report: &Report, names_projects: bool) -> bool {
         let memberships = match Membership::all() {
             Ok(memberships) => memberships,
             Err(error) => {
@@ -119,7 +119,7 @@ impl Rooms {
         };
         self.deliveries
             .retain(|token, _| memberships.iter().any(|membership| membership.token == *token));
-        let report = report.for_rooms();
+        let report = report.for_rooms(names_projects);
         let mut is_delivered = false;
 
         for membership in memberships {
@@ -237,8 +237,8 @@ pub fn join(server: &str, code: &str) -> Result<()> {
     println!(
         "{}",
         tr!(
-            "Its members see your name, mascot, status message, music, app, and whether you code or work with an AI, but no project names, Claude limits or tokens, or time online. Check it with `kairos preview --room`.",
-            "Anggotanya melihat nama, mascot, pesan status, musik, aplikasi, dan apakah kamu lagi ngoding atau kerja bareng AI, tapi tidak nama project, limit dan token Claude, atau total online. Cek dengan `kairos preview --room`."
+            "Its members see your name, mascot, status message, music, app, and whether you code or work with an AI, but no Claude limits or tokens, or time online. Project names stay private unless you run `kairos project rooms on`. Check it with `kairos preview --room`.",
+            "Anggotanya melihat nama, mascot, pesan status, musik, aplikasi, dan apakah kamu lagi ngoding atau kerja bareng AI, tapi tidak limit dan token Claude, atau total online. Nama project tetap privat kecuali kamu jalankan `kairos project rooms on`. Cek dengan `kairos preview --room`."
         )
     );
     println!(

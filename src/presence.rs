@@ -456,22 +456,13 @@ impl Presence {
         Self::quiet(State::Offline)
     }
 
-    /// Only what members of a room may see of each other, whatever the agent sent.
+    /// Only what members of a room may see of each other. The agent leaves out project names unless its owner shares them.
     pub fn for_room(self) -> Self {
         Self {
             online_minutes_today: None,
             limits: None,
             tokens_today: None,
             shows_viewers: None,
-            coding: self.coding.map(|coding| Coding {
-                is_private: coding.is_private || coding.project.is_some(),
-                project: None,
-                ..coding
-            }),
-            claude: self.claude.map(|assistant| Assistant {
-                project: None,
-                ..assistant
-            }),
             ..self
         }
     }

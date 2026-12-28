@@ -122,6 +122,9 @@ fn indonesian(help: &str) -> Option<&'static str> {
         "Allow a folder, this one by default" => "Izinkan sebuah folder, bawaannya folder ini",
         "The name to show, the folder's by default" => "Nama yang tampil, bawaannya nama folder",
         "Make it private again" => "Jadikan privat lagi",
+        "Name the allowed projects in rooms too, or not" => {
+            "Tampilkan nama project yang diizinkan di room juga, atau tidak"
+        }
         "List the allowed projects" => "Lihat project yang diizinkan",
         "Add the hooks, after showing the changes" => "Pasang hook, setelah menunjukkan perubahannya",
         "Add them without asking" => "Langsung pasang tanpa bertanya",
