@@ -38,7 +38,7 @@ kairos join https://rooms.example.com office-k7f3m9q2xw4t
 kairos room open
 ```
 
-The running agent starts sending within seconds of joining. The second command prints a link that signs your browser in.
+The running agent starts sending within seconds of joining. The first time, `kairos join` asks for your name and mascot. The second command prints a link that signs in one browser, once, within 2 minutes. Run it again for another browser or profile.
 
 The browser remembers the rooms it opened and lists them at `/rooms`, which is also the front page of a server that only hosts rooms.
 
@@ -113,6 +113,8 @@ kairos join https://rooms.example.com office-k7f3m9q2xw4t
 ```
 
 **3. Start the agent, now and at every login**
+
+It needs a room to send to, so join one first.
 
 ```powershell
 kairos start
