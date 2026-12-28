@@ -1,0 +1,327 @@
+/* The page's colours, from resources/css/app.css. */
+:root {
+    color-scheme: light;
+
+    --kairos-background: light-dark(#fafafa, #111111);
+    --kairos-foreground: light-dark(#171717, #ededed);
+    --kairos-card: light-dark(#ffffff, #161616);
+    --kairos-muted: light-dark(#666666, #999999);
+    --kairos-border: light-dark(#dedede, #2e2e2e);
+    --kairos-control: light-dark(#8a8a8a, #707070);
+    --kairos-primary: light-dark(#b8502f, #e58a6b);
+    --kairos-gold: light-dark(#d99a00, #f2c14e);
+    --kairos-pixel: 'Pixelify Sans', ui-monospace, monospace;
+}
+
+:root.dark {
+    color-scheme: dark;
+}
+
+:root,
+.dark {
+    --vp-font-family-base: 'JetBrains Mono Variable', ui-monospace, monospace;
+    --vp-font-family-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+    --vp-c-bg: var(--kairos-background);
+    --vp-c-bg-alt: var(--kairos-background);
+    --vp-c-bg-elv: var(--kairos-card);
+    --vp-c-bg-soft: var(--kairos-card);
+    --vp-c-text-1: var(--kairos-foreground);
+    --vp-c-text-2: var(--kairos-muted);
+    --vp-c-text-3: var(--kairos-muted);
+    --vp-c-border: var(--kairos-border);
+    --vp-c-divider: var(--kairos-border);
+    --vp-c-gutter: var(--kairos-border);
+    --vp-c-brand-1: var(--kairos-primary);
+    --vp-c-brand-2: var(--kairos-primary);
+    --vp-c-brand-3: var(--kairos-primary);
+    --vp-c-brand-soft: transparent;
+    --vp-c-default-soft: var(--kairos-card);
+
+    --vp-shadow-1: none;
+    --vp-shadow-2: none;
+    --vp-shadow-3: none;
+    --vp-shadow-4: none;
+    --vp-shadow-5: none;
+
+    --vp-code-color: var(--kairos-foreground);
+    --vp-code-bg: var(--kairos-card);
+    --vp-code-block-bg: var(--kairos-card);
+    --vp-code-copy-code-bg: var(--kairos-card);
+    --vp-code-copy-code-hover-bg: var(--kairos-background);
+    --vp-code-copy-code-border-color: var(--kairos-border);
+    --vp-code-copy-code-hover-border-color: var(--kairos-control);
+    --vp-local-search-highlight-bg: var(--kairos-primary);
+    --vp-local-search-highlight-text: var(--kairos-background);
+}
+
+/* Everything is square, as on the page itself. */
+.Layout *,
+.VPLocalSearchBox * {
+    border-radius: 0 !important;
+}
+
+:focus-visible {
+    outline: 2px solid var(--kairos-primary);
+    outline-offset: 2px;
+}
+
+/* One line under the bar, from edge to edge. */
+.Layout .VPNavBar {
+    border-bottom: 1px solid var(--kairos-border);
+    background: var(--kairos-background) !important;
+}
+
+.Layout .VPNavBar .divider {
+    display: none;
+}
+
+.Layout .VPNavBar .content-body {
+    background: none !important;
+}
+
+.Layout .VPSwitch .check {
+    border: 1px solid var(--kairos-control);
+    background: var(--kairos-card);
+}
+
+.Layout .VPNavBarTitle .title {
+    border-bottom: 0;
+    font: 500 1.5rem/1 var(--kairos-pixel);
+}
+
+@media (min-width: 768px) {
+    .Layout .VPNavBarSearch .DocSearch-Button {
+        border: 1px solid var(--kairos-border);
+    }
+
+    .Layout .VPNavBarSearch .DocSearch-Button:hover {
+        border-color: var(--kairos-control);
+    }
+}
+
+.Layout .VPNavBarMenuLink,
+.Layout .VPSidebarItem .text,
+.Layout .VPDocAsideOutline .outline-link {
+    font-size: 0.8125rem;
+}
+
+.Layout .VPSidebar .group + .group {
+    border-top: 1px solid var(--kairos-border);
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-0 > .item > .text {
+    color: var(--kairos-muted);
+    font-weight: 400;
+}
+
+.Layout .VPSidebarItem.level-1 .text {
+    color: var(--kairos-foreground);
+}
+
+.Layout .VPSidebarItem.is-active > .item .text {
+    color: var(--kairos-primary);
+}
+
+/* A square marks where you are, like the one beside "Online". */
+.Layout .VPSidebarItem.level-1.is-active > .item .text::before {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    background: var(--kairos-primary);
+    content: '';
+}
+
+.Layout .vp-doc {
+    font-size: 0.875rem;
+    line-height: 1.7;
+}
+
+.Layout .vp-doc :is(p, li, summary, table) {
+    line-height: 1.7;
+}
+
+.Layout .vp-doc h1 {
+    font: 500 2.5rem/1.1 var(--kairos-pixel);
+    letter-spacing: 0;
+}
+
+.Layout .vp-doc h2 {
+    position: relative;
+    margin: 2.5rem calc(-1 * var(--gutter)) 1rem;
+    padding: 2rem var(--gutter) 0;
+    border-top: 1px solid var(--kairos-border);
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.Layout .vp-doc h2 .header-anchor {
+    top: 2rem;
+}
+
+.Layout .vp-doc h3 {
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+}
+
+.Layout .vp-doc a {
+    font-weight: 400;
+    text-decoration-color: var(--kairos-border);
+}
+
+.Layout .vp-doc a:hover {
+    text-decoration-color: currentColor;
+}
+
+.Layout .vp-doc :not(pre) > code {
+    padding: 1px 5px;
+    border: 1px solid var(--kairos-border);
+    font-size: 0.8125rem;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.Layout .vp-doc a > code {
+    color: var(--kairos-primary);
+}
+
+.Layout .vp-doc div[class*='language-'] {
+    margin: 1rem 0;
+    border: 1px solid var(--kairos-border);
+}
+
+.Layout .vp-doc [class*='language-'] code {
+    font-size: 0.8125rem;
+}
+
+.Layout .vp-doc img {
+    border: 1px solid var(--kairos-border);
+}
+
+.Layout .vp-doc tr,
+.Layout .vp-doc tr:nth-child(2n) {
+    background: var(--kairos-card);
+}
+
+.Layout .vp-doc th {
+    background: var(--kairos-background);
+    color: var(--kairos-muted);
+    font-weight: 400;
+}
+
+.Layout .vp-doc td {
+    vertical-align: top;
+}
+
+.Layout .VPDoc {
+    --gutter: 24px;
+}
+
+/* The text sits in a column between two lines, with a square wherever one crosses it. */
+@media (min-width: 960px) {
+    /* Under the bar and the squares, which cross its line. */
+    .Layout .VPSidebar {
+        z-index: 1;
+        border-right: 1px solid var(--kairos-border);
+    }
+
+    .Layout .VPLocalNav.has-sidebar {
+        width: auto;
+        margin-left: var(--vp-sidebar-width);
+        padding-left: 0;
+    }
+
+    .Layout .vp-doc td:first-child code {
+        white-space: nowrap;
+    }
+
+    .Layout .VPDoc {
+        --gutter: 48px;
+        padding: 0;
+    }
+
+    .Layout .VPDoc .container {
+        margin: 0;
+        max-width: none;
+    }
+
+    .Layout .VPDoc > .container > .content {
+        margin: 0;
+        padding: 48px var(--gutter) 64px;
+    }
+
+    .Layout .VPDoc.has-aside .content-container {
+        margin: 0;
+        max-width: none;
+    }
+
+    .Layout .vp-doc h2::before,
+    .Layout .vp-doc h2::after {
+        position: absolute;
+        z-index: 2;
+        top: -4px;
+        width: 7px;
+        height: 7px;
+        border: 1px solid var(--kairos-border);
+        background: var(--kairos-background);
+    }
+
+    .Layout .vp-doc h2::before {
+        left: -4px;
+        content: '';
+    }
+}
+
+@media (min-width: 1280px) {
+    .Layout .VPDoc .aside {
+        flex: none;
+        padding-left: 32px;
+        width: 256px;
+        border-left: 1px solid var(--kairos-border);
+    }
+
+    /* Only now is there a line on the right too. */
+    .Layout .vp-doc h2::after {
+        right: -4px;
+        content: '';
+    }
+
+    .Layout .VPDocAsideOutline .content {
+        padding: 0;
+        border: 0;
+    }
+
+    .Layout .VPDocAsideOutline .outline-marker {
+        display: none;
+    }
+
+    .Layout .VPDocAsideOutline .outline-link {
+        overflow: visible;
+        padding: 0.25rem 0;
+        line-height: 1.5;
+        white-space: normal;
+    }
+
+    .Layout .VPDocAsideOutline .outline-link.active {
+        color: var(--kairos-primary);
+    }
+
+    .Layout .VPDoc > .container > .content {
+        flex: 1;
+    }
+}
+
+.Layout .VPDocFooter .pager-link {
+    border-color: var(--kairos-border);
+    background: var(--kairos-card);
+}
+
+.Layout .VPDocFooter .pager-link:hover {
+    border-color: var(--kairos-control);
+}
+
+.VPLocalSearchBox .search-input {
+    font-family: inherit;
+}

@@ -1,7 +1,5 @@
 # Claude Code, Codex, and extensions
 
-[← Back to the README](../README.md)
-
 Run the commands for the two extensions from the kairos repository.
 
 ## Claude Code
@@ -34,12 +32,24 @@ The limits and tokens on the page are still only Claude's. When several sessions
 
 ## GNOME
 
-The GNOME extension tells kairos which app is focused. It also puts your mascot in the top bar: click it to see what your page shows and how many people are watching, open the page, or pause sharing. Install it, then log out and back in:
+The GNOME extension tells kairos which app is focused. It also puts your mascot in the top bar: click it to see what your page shows and how many people are watching, open the page, or pause sharing.
+
+**1. Pack the extension**
 
 ```shell
 gnome-extensions pack gnome-extension --extra-source=panel.js --out-dir /tmp --force
+```
+
+**2. Install it**
+
+```shell
 gnome-extensions install --force /tmp/kairos@lyraeth.shell-extension.zip
-gnome-extensions enable kairos@lyraeth   # after logging back in
+```
+
+**3. Log out and back in, then switch it on**
+
+```shell
+gnome-extensions enable kairos@lyraeth
 ```
 
 `kairos update` leaves the extension alone, so run the first two commands again after an update that changes it.
@@ -48,7 +58,14 @@ gnome-extensions enable kairos@lyraeth   # after logging back in
 
 To show the project and language open in VS Code, install the extension in `vscode-extension/`. It never sends file names.
 
+**1. Pack the extension**
+
 ```shell
 (cd vscode-extension && npx @vscode/vsce package --out /tmp/kairos.vsix)
+```
+
+**2. Install it**
+
+```shell
 code --install-extension /tmp/kairos.vsix
 ```

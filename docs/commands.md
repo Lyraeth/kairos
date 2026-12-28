@@ -1,7 +1,5 @@
 # Commands
 
-[← Back to the README](../README.md)
-
 Running `kairos init` again changes only the name and mascot. The server keeps both, so they stay on the page while the agent is offline.
 
 ## Everyday

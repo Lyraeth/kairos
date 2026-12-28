@@ -12,6 +12,9 @@
 /.vscode
 /.zed
 /bootstrap/ssr
+/docs/.vitepress/cache
+/docs/.vitepress/dist
+/docs/node_modules
 /node_modules
 /public/build
 /public/hot

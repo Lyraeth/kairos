@@ -1,17 +1,22 @@
 # Rooms
 
-[← Back to the README](../README.md)
-
 A room shows what several people are doing on one page, which only its members can open.
 
 ## Host a room
 
 Any Kairos server can host rooms, next to the owner's own page. A server only for rooms needs no agent: clone the repository there and run `deploy/install.sh`, then [put it on the internet](server.md#put-it-on-the-internet) and run `loginctl enable-linger` so it keeps running after you log out.
 
-Create a room on the server:
+Then create a room on the server:
+
+**1. Go to the server's folder**
 
 ```shell
 cd ~/.local/share/kairos-server
+```
+
+**2. Create the room**
+
+```shell
 ./kairos-server rooms:create "Office"
 ```
 
@@ -19,12 +24,21 @@ It prints the command to share, with the invite code.
 
 ## Join a room
 
-Everyone who wants in runs it on their own computer, and the running agent starts sending within seconds. They need no page or server of their own:
+Everyone who wants in does this on their own computer. They need no page or server of their own, only the agent, on [Linux](#linux) or [Windows](#windows).
+
+**1. Join with the line you were given**
 
 ```shell
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
-kairos room open   # a link that signs your browser in
 ```
+
+**2. Open the room**
+
+```shell
+kairos room open
+```
+
+The running agent starts sending within seconds of joining. The second command prints a link that signs your browser in.
 
 The browser remembers the rooms it opened and lists them at `/rooms`, which is also the front page of a server that only hosts rooms.
 
@@ -46,22 +60,68 @@ Run these on the server, in the same folder, such as `./kairos-server rooms:list
 
 Without a page of your own, you need only the agent, and Rust 1.99 or newer to build it:
 
+**1. Get the repository**
+
 ```shell
 git clone https://github.com/Lyraeth/kairos.git
+```
+
+**2. Go into its folder**
+
+```shell
 cd kairos
+```
+
+**3. Build and install the agent**
+
+```shell
 cargo install --path agent
+```
+
+**4. Join the room, with the line you were given**
+
+```shell
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
+```
+
+**5. Start the agent, now and at every login**
+
+```shell
 kairos start
+```
+
+**6. Open the room in your browser**
+
+```shell
+kairos room open
 ```
 
 ## Windows
 
-The agent also runs on Windows 10 and 11, without a server. Install it in PowerShell, which needs no administrator:
+The agent also runs on Windows 10 and 11, without a server. Run these in PowerShell, which needs no administrator.
+
+**1. Install the agent**
 
 ```powershell
 irm https://github.com/Lyraeth/kairos/releases/latest/download/install.ps1 | iex
+```
+
+**2. Join the room, with the line you were given**
+
+```powershell
 kairos join https://rooms.example.com office-k7f3m9q2xw4t
+```
+
+**3. Start the agent, now and at every login**
+
+```powershell
 kairos start
+```
+
+**4. Open the room in your browser**
+
+```powershell
+kairos room open
 ```
 
 It reads the focused app, how long you have been idle, and what plays from Windows itself, so it needs no extension. Apps stay private until you allow them, or show them all with `kairos app auto on`. `kairos start` runs it without a window, now and at every login, and `kairos stop` ends that. `kairos update` installs the newest release.

@@ -1,7 +1,5 @@
 # Running the server
 
-[← Back to the README](../README.md)
-
 ## Address and startup
 
 To skip the question about the address, run `KAIROS_URL=https://status.example.com deploy/install.sh`. To change it later, edit `APP_URL` in `~/.local/share/kairos-server/.env` and run `systemctl --user restart kairos-server`.
