@@ -47,14 +47,24 @@ fn transcripts_since(folder: &Path, start: SystemTime) -> Vec<(PathBuf, u64)> {
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
             let path = entry.path();
-            let Ok(details) = entry.metadata() else {
+            let Ok(kind) = entry.file_type() else {
                 continue;
             };
 
-            if details.is_dir() {
+            if kind.is_dir() {
                 folders.push(path);
-            } else if details.is_file()
-                && path.extension().is_some_and(|extension| extension == "jsonl")
+                continue;
+            }
+            if !kind.is_file() || !path.extension().is_some_and(|extension| extension == "jsonl") {
+                continue;
+            }
+
+            // Windows directory entries can report zero bytes until the writer closes the file.
+            #[cfg(windows)]
+            let metadata = File::open(&path).and_then(|file| file.metadata());
+            #[cfg(not(windows))]
+            let metadata = entry.metadata();
+            if let Ok(details) = metadata
                 && details.modified().is_ok_and(|modified| modified >= start)
             {
                 found.push((path, details.len()));
