@@ -189,7 +189,7 @@ impl CurrentPresence {
 impl Report {
     pub(crate) fn new(presence: Presence) -> Self {
         Self {
-            presence,
+            presence: presence.with_assistants(),
             received_at: laravel::now().timestamp(),
         }
     }
@@ -221,7 +221,9 @@ pub struct Presence {
     #[validate(max_length(140))]
     pub note: Option<String>,
     pub coding: Option<Coding>,
-    /// The AI at work, whichever tool it is. Pages left open since before Codex still read this name.
+    #[serde(default)]
+    pub assistants: Vec<Assistant>,
+    /// The first session, for older agents and pages still open during an update.
     pub claude: Option<Assistant>,
     /// Only sent when the owner switched it on.
     pub limits: Option<Limits>,
@@ -370,7 +372,9 @@ pub struct Assistant {
 #[serde(rename_all = "lowercase")]
 pub enum Activity {
     Working,
+    Permission,
     Waiting,
+    Idle,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Enum)]
@@ -445,6 +449,7 @@ pub enum Scenario {
     Coding,
     Claude,
     Codex,
+    Assistants,
     Private,
     Music,
     Away,
@@ -505,9 +510,21 @@ impl Presence {
                 }),
                 ..Self::quiet(State::Online)
             },
+            Scenario::Assistants => Self {
+                coding: Some(coding(Some("kairos"), 25)),
+                assistants: vec![
+                    claude(Activity::Working, Some("kairos"), 4),
+                    Assistant {
+                        tool: Tool::Codex,
+                        ..claude(Activity::Permission, Some("docs"), 6)
+                    },
+                    claude(Activity::Idle, None, 2),
+                ],
+                ..Self::quiet(State::Online)
+            },
             Scenario::Private => Self {
                 coding: Some(coding(None, 45)),
-                claude: Some(claude(Activity::Waiting, None, 2)),
+                claude: Some(claude(Activity::Permission, None, 2)),
                 ..Self::quiet(State::Online)
             },
             Scenario::Music => Self {
@@ -534,8 +551,17 @@ impl Presence {
                 mascot,
                 hats: None,
             }),
-            ..presence
+            ..presence.with_assistants()
         }
+    }
+
+    fn with_assistants(mut self) -> Self {
+        if self.assistants.is_empty() {
+            self.assistants.extend(self.claude.clone());
+        } else {
+            self.claude = self.assistants.first().cloned();
+        }
+        self
     }
 
     fn quiet(state: State) -> Self {
@@ -545,6 +571,7 @@ impl Presence {
             online_minutes_today: None,
             note: None,
             coding: None,
+            assistants: Vec::new(),
             claude: None,
             limits: None,
             tokens_today: None,

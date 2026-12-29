@@ -6,8 +6,8 @@ export function linesFor(text: Text, presence: Presence, season: Season | null, 
     const topics = topicsFor(presence);
     if (presence.state !== 'offline' && viewers !== null && viewers > 1) topics.push('crowd');
 
-    const { state, claude, app } = presence;
-    const mascotLines = text.mascotLines(toolNames[claude?.tool ?? 'claude']);
+    const { state, assistants, app } = presence;
+    const mascotLines = text.mascotLines(toolNames[assistants[0]?.tool ?? 'claude']);
     const appLines = state === 'online' && app ? [text.mascotAppLine(app.name)] : [];
 
     const seasonLines = state !== 'offline' && season ? text.mascotSeasonLines[season] : [];
@@ -20,12 +20,14 @@ export function linesFor(text: Text, presence: Presence, season: Season | null, 
     ];
 }
 
-function topicsFor({ state, coding, claude, music }: Presence): Topic[] {
+function topicsFor({ state, coding, assistants, music }: Presence): Topic[] {
     if (state === 'offline') return ['asleep'];
     if (state === 'away') return ['away'];
 
     const topics: Topic[] = [];
-    if (claude) topics.push(claude.activity === 'waiting' ? 'waiting' : 'supervising');
+    const activity = assistants[0]?.activity;
+    if (activity === 'working') topics.push('supervising');
+    if (activity === 'waiting' || activity === 'permission') topics.push('waiting');
     if (coding) topics.push('coding');
     if (music) topics.push(coding ? 'codingToMusic' : 'music');
 

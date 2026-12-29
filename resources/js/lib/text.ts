@@ -1,4 +1,4 @@
-import type { MascotKind, Presence, Season, Tool } from '@/types/presence';
+import type { Assistant, MascotKind, Presence, Season, Tool } from '@/types/presence';
 
 export type Language = 'id' | 'en';
 
@@ -19,13 +19,19 @@ type Rows = 'coding' | 'limits' | 'tokens' | 'music' | 'app';
 
 export const toolNames: Record<Tool, string> = { claude: 'Claude', codex: 'Codex' };
 
+function activeTools({ assistants, state }: Presence) {
+    const active = assistants.filter(({ activity }) =>
+        state === 'away' ? activity === 'working' : activity !== 'idle',
+    );
+    return [...new Set(active.map(({ tool }) => toolNames[tool]))];
+}
+
 export interface Text {
     states: Record<Presence['state'], string>;
     connections: Record<Connection, string>;
     viewers: (count: number) => string;
     rows: Record<Rows, string>;
-    working: string;
-    waiting: string;
+    activities: Record<Assistant['activity'], string>;
     privateProject: string;
     fiveHours: string;
     weekly: string;
@@ -75,8 +81,7 @@ const id: Text = {
         music: 'Musik',
         app: 'Aplikasi',
     },
-    working: 'lagi kerja',
-    waiting: 'nunggu jawaban',
+    activities: { working: 'lagi kerja', permission: 'minta izin', idle: 'lagi jeda', waiting: 'nunggu jawaban' },
     privateProject: 'project privat',
     fiveHours: '5 jam',
     weekly: 'Mingguan',
@@ -88,15 +93,15 @@ const id: Text = {
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} hari ini`,
     tokensWritten: (count) => `${compact(count, 'id')} ditulis hari ini`,
     tokensProcessed: (count) => `${compact(count, 'id')} diproses, termasuk konteks yang dibaca ulang`,
-    headline: ({ state, coding, claude, music, app }) => {
+    headline: (presence) => {
+        const { state, coding, music, app } = presence;
+        const tools = activeTools(presence);
         if (state === 'offline') return 'Lagi nggak di depan laptop.';
         if (state === 'away')
-            return claude?.activity === 'working'
-                ? `Pergi sebentar, ${toolNames[claude.tool]} masih kerja.`
-                : 'Pergi sebentar.';
+            return tools.length > 0 ? `Pergi sebentar, ${tools.join(' dan ')} masih kerja.` : 'Pergi sebentar.';
 
         const activity = coding
-            ? `ngoding${claude ? ` bareng ${toolNames[claude.tool]}` : ''}`
+            ? `ngoding${tools.length ? ` bareng ${tools.join(' dan ')}` : ''}`
             : app && `buka ${app.name}`;
 
         if (activity) return `Lagi ${activity}${music ? ' sambil dengerin musik' : ''}.`;
@@ -167,8 +172,12 @@ const en: Text = {
         music: 'Music',
         app: 'App',
     },
-    working: 'working',
-    waiting: 'waiting for an answer',
+    activities: {
+        working: 'working',
+        permission: 'waiting for approval',
+        idle: 'idle',
+        waiting: 'waiting for an answer',
+    },
     privateProject: 'private project',
     fiveHours: '5 hours',
     weekly: 'Weekly',
@@ -180,15 +189,17 @@ const en: Text = {
     today: (duration, isOnline) => `${isOnline ? '' : 'online '}${duration} today`,
     tokensWritten: (count) => `${compact(count, 'en')} written today`,
     tokensProcessed: (count) => `${compact(count, 'en')} processed, including context read again`,
-    headline: ({ state, coding, claude, music, app }) => {
+    headline: (presence) => {
+        const { state, coding, music, app } = presence;
+        const tools = activeTools(presence);
         if (state === 'offline') return 'Not at the laptop right now.';
         if (state === 'away')
-            return claude?.activity === 'working'
-                ? `Away for a bit, ${toolNames[claude.tool]} is still working.`
+            return tools.length > 0
+                ? `Away for a bit, ${tools.join(' and ')} ${tools.length === 1 ? 'is' : 'are'} still working.`
                 : 'Away for a bit.';
 
         const activity = coding
-            ? `Coding${claude ? ` with ${toolNames[claude.tool]}` : ''}`
+            ? `Coding${tools.length ? ` with ${tools.join(' and ')}` : ''}`
             : app && `Using ${app.name}`;
 
         if (activity) return `${activity}${music ? ' while listening to music' : ''}.`;

@@ -26,7 +26,8 @@ pub struct Report {
     online_minutes_today: Option<u64>,
     note: Option<String>,
     coding: Option<Coding>,
-    /// The AI at work, whichever tool it is. Pages left open since before Codex still read this name.
+    assistants: Vec<Assistant>,
+    /// Older servers only understand the first session.
     claude: Option<Assistant>,
     limits: Option<Limits>,
     tokens_today: Option<Tokens>,
@@ -75,6 +76,7 @@ impl Report {
             online_minutes_today: None,
             note: None,
             coding: None,
+            assistants: Vec::new(),
             claude: None,
             limits: None,
             tokens_today: None,
@@ -86,7 +88,7 @@ impl Report {
 
     /// What members of a room may see, which is less than the owner's own page can show.
     pub fn for_rooms(&self, names_projects: bool) -> Self {
-        let shared = Self {
+        let mut shared = Self {
             online_minutes_today: None,
             limits: None,
             tokens_today: None,
@@ -97,18 +99,14 @@ impl Report {
             return shared;
         }
 
-        Self {
-            coding: shared.coding.map(|coding| Coding {
-                is_private: coding.is_private || coding.project.is_some(),
-                project: None,
-                ..coding
-            }),
-            claude: shared.claude.map(|assistant| Assistant {
-                project: None,
-                ..assistant
-            }),
-            ..shared
+        if let Some(coding) = &mut shared.coding {
+            coding.is_private |= coding.project.take().is_some();
         }
+        for assistant in shared.assistants.iter_mut().chain(&mut shared.claude) {
+            assistant.project = None;
+        }
+
+        shared
     }
 
     pub fn collect(control: &Control, config: &Config) -> Self {
@@ -239,6 +237,15 @@ impl Report {
     }
 
     fn assemble(control: &Control, sessions: &[Session], music: Option<Music>, is_idle: bool) -> Self {
+        let assistants: Vec<_> = sessions
+            .iter()
+            .map(|session| Assistant {
+                tool: session.tool,
+                activity: session.activity,
+                project: control.project_name(&session.project).map(Into::into),
+                since: session.since,
+            })
+            .collect();
         let note = control.note.as_ref().and_then(|note| note.text_at(SystemTime::now()));
 
         Self {
@@ -255,12 +262,13 @@ impl Report {
             } else {
                 Coding::from_sessions(control, sessions)
             },
-            claude: sessions.first().map(|session| Assistant {
-                tool: session.tool,
-                activity: session.activity,
-                project: control.project_name(&session.project).map(Into::into),
-                since: session.since,
+            claude: assistants.first().cloned().map(|mut first| {
+                if first.activity != Activity::Working {
+                    first.activity = Activity::Waiting;
+                }
+                first
             }),
+            assistants,
             limits: None,
             tokens_today: None,
             music,
@@ -322,6 +330,53 @@ mod tests {
         assert_eq!(report.coding, None);
         let assistant = report.claude.unwrap();
         assert_eq!((assistant.tool, assistant.activity), (Tool::Codex, Activity::Working));
+    }
+
+    #[test]
+    fn every_session_keeps_its_activity_and_only_allowed_project_names() {
+        let mut control = Control::default();
+        control.allow_project("/work/kairos".into(), None).unwrap();
+        let sessions = [
+            session("/work/kairos"),
+            Session {
+                tool: Tool::Claude,
+                ..session("/work/client-x")
+            },
+            Session {
+                activity: Activity::Waiting,
+                since: Timestamp::UNIX_EPOCH + jiff::SignedDuration::from_mins(3),
+                ..session("/work/kairos")
+            },
+        ];
+        let report = Report::assemble(&control, &sessions, None, false);
+
+        assert_eq!(report.assistants.len(), 3);
+        assert_eq!(report.claude.as_ref(), report.assistants.first());
+        assert_eq!(report.assistants[0].project.as_deref(), Some("kairos"));
+        assert_eq!(report.assistants[1].tool, Tool::Claude);
+        assert_eq!(report.assistants[1].project, None);
+        assert_eq!(report.assistants[2].activity, Activity::Waiting);
+        assert_eq!(report.assistants[2].since, sessions[2].since);
+        assert!(!serde_json::to_string(&report).unwrap().contains("client-x"));
+        assert!(
+            !serde_json::to_string(&report.for_rooms(false))
+                .unwrap()
+                .contains("kairos")
+        );
+        assert_eq!(report.for_rooms(true).assistants, report.assistants);
+    }
+
+    #[test]
+    fn older_servers_can_still_read_the_first_session() {
+        for activity in [Activity::Permission, Activity::Idle] {
+            let session = Session {
+                activity,
+                ..session("/work/kairos")
+            };
+            let report = Report::assemble(&Control::default(), &[session], None, false);
+            assert_eq!(report.assistants[0].activity, activity);
+            assert_eq!(report.claude.unwrap().activity, Activity::Waiting);
+        }
     }
 
     #[test]

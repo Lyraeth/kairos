@@ -1,13 +1,21 @@
 import { Head, Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
 
 import { LanguageProvider, useText } from '@/components/language';
 import { Mascot } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
-import { CodingDetails, Corners, elapsed, Footer, offline, poseFor, StateDot } from '@/components/presence';
+import {
+    AssistantRows,
+    CodingDetails,
+    Corners,
+    elapsed,
+    Footer,
+    offline,
+    poseFor,
+    Row,
+    StateDot,
+} from '@/components/presence';
 import { useLive } from '@/lib/live';
 import { sorted } from '@/lib/members';
-import { toolNames } from '@/lib/text';
 import type { Member, Presence, Season } from '@/types/presence';
 
 interface Props {
@@ -87,7 +95,7 @@ function RoomPage(initial: Props) {
 
 function MemberCard({ presence, season, now }: { presence: Presence; season: Season | null; now: string }) {
     const text = useText();
-    const { profile, state, note, coding, claude, music, app } = presence;
+    const { profile, state, note, coding, assistants, music, app } = presence;
     const headline = note ?? text.headline(presence);
 
     return (
@@ -114,40 +122,26 @@ function MemberCard({ presence, season, now }: { presence: Presence; season: Sea
 
             <Reveal value={coding}>
                 {(coding) => (
-                    <Fact label={text.rows.coding} duration={elapsed(text, coding.since, now)}>
+                    <Row compact label={text.rows.coding} duration={elapsed(text, coding.since, now)}>
                         <CodingDetails coding={coding} />
-                    </Fact>
+                    </Row>
                 )}
             </Reveal>
-            <Reveal value={claude}>
-                {(claude) => (
-                    <Fact label={toolNames[claude.tool]} duration={elapsed(text, claude.since, now)}>
-                        {claude.activity === 'working' ? text.working : text.waiting}
-                    </Fact>
-                )}
-            </Reveal>
+            <AssistantRows assistants={assistants} now={now} compact />
             <Reveal value={music}>
                 {({ title, artist }) => (
-                    <Fact label={text.rows.music}>{[title, artist].filter(Boolean).join(' · ')}</Fact>
+                    <Row compact label={text.rows.music}>
+                        {[title, artist].filter(Boolean).join(' · ')}
+                    </Row>
                 )}
             </Reveal>
             <Reveal value={app}>
                 {(app) => (
-                    <Fact label={text.rows.app} duration={elapsed(text, app.since, now)}>
+                    <Row compact label={text.rows.app} duration={elapsed(text, app.since, now)}>
                         {app.name}
-                    </Fact>
+                    </Row>
                 )}
             </Reveal>
         </article>
-    );
-}
-
-function Fact({ label, duration, children }: { label: string; duration?: string; children: ReactNode }) {
-    return (
-        <dl className="grid grid-cols-[5rem_1fr_auto] gap-3 border-t px-5 py-2.5 text-xs">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className={`min-w-0 wrap-anywhere ${duration ? '' : 'col-span-2'}`}>{children}</dd>
-            {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
-        </dl>
     );
 }

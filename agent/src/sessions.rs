@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
@@ -35,11 +36,14 @@ pub struct Session {
     pub updated_at: Timestamp,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Activity {
     Working,
+    Permission,
+    /// Older hooks used this for both permission requests and stopped sessions.
     Waiting,
+    Idle,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +95,10 @@ pub fn active() -> Vec<Session> {
         .flatten()
         .filter_map(|file| {
             let path = file.ok()?.path();
+            // A concurrent hook may still be writing a temporary copy.
+            if path.extension()? != "json" {
+                return None;
+            }
             let session = read(&path).ok()?;
 
             if session.is_active(now) {
@@ -102,7 +110,7 @@ pub fn active() -> Vec<Session> {
         })
         .collect();
 
-    sessions.sort_by_key(|session| (session.activity == Activity::Waiting, -session.since.as_second()));
+    sessions.sort_by_key(|session| (session.activity, Reverse(session.since)));
     sessions
 }
 
@@ -126,7 +134,7 @@ impl Session {
     fn is_active(&self, now: Timestamp) -> bool {
         let expires_after = match self.activity {
             Activity::Working => WORKING_EXPIRES_AFTER,
-            Activity::Waiting => WAITING_EXPIRES_AFTER,
+            Activity::Permission | Activity::Waiting | Activity::Idle => WAITING_EXPIRES_AFTER,
         };
 
         now.duration_since(self.updated_at) < expires_after
@@ -165,7 +173,8 @@ impl Tool {
 fn activity_after(event: &str) -> Option<Activity> {
     match event {
         "UserPromptSubmit" | "PostToolUse" | "PostToolUseFailure" => Some(Activity::Working),
-        "PermissionRequest" | "Stop" | "StopFailure" | "Interrupt" => Some(Activity::Waiting),
+        "PermissionRequest" => Some(Activity::Permission),
+        "Stop" | "StopFailure" | "Interrupt" => Some(Activity::Idle),
         _ => None,
     }
 }
@@ -203,6 +212,22 @@ mod tests {
 
     fn next(previous: Option<Session>, activity: Activity, minutes: i64) -> Session {
         Session::next(previous, Tool::Codex, "/work/kairos".into(), activity, at(minutes))
+    }
+
+    #[test]
+    fn only_a_permission_request_means_the_tool_needs_approval() {
+        assert_eq!(activity_after("PermissionRequest"), Some(Activity::Permission));
+        for event in ["Stop", "StopFailure", "Interrupt"] {
+            assert_eq!(activity_after(event), Some(Activity::Idle));
+        }
+        for event in ["UserPromptSubmit", "PostToolUse", "PostToolUseFailure"] {
+            assert_eq!(activity_after(event), Some(Activity::Working));
+        }
+        for activity in [Activity::Permission, Activity::Idle] {
+            let session = next(None, activity, 0);
+            assert!(session.is_active(at(9)));
+            assert!(!session.is_active(at(10)));
+        }
     }
 
     #[test]

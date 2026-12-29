@@ -6,6 +6,13 @@ export type Season = 'christmas' | 'newyear';
 /** The AI coding tools that can report what they are doing. */
 export type Tool = 'claude' | 'codex';
 
+export interface Assistant {
+    tool: Tool;
+    activity: 'working' | 'permission' | 'idle' | 'waiting';
+    project: string | null;
+    since: string;
+}
+
 export interface LimitWindow {
     used_percentage: number;
     resets_at: string;
@@ -23,8 +30,7 @@ export interface Presence {
         language: string | null;
         since: string;
     } | null;
-    /** The AI at work, whichever tool it is. */
-    claude: { tool: Tool; activity: 'working' | 'waiting'; project: string | null; since: string } | null;
+    assistants: Assistant[];
     limits: {
         five_hour: LimitWindow | null;
         seven_day: LimitWindow | null;

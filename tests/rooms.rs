@@ -53,7 +53,10 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
                 "language": "rust",
                 "since": "2026-12-25T04:00:00Z",
             },
-            "claude": { "activity": "working", "project": "kairos", "since": "2026-12-25T04:00:00Z" },
+            "assistants": [
+                { "activity": "working", "project": "kairos", "since": "2026-12-25T04:00:00Z" },
+                { "tool": "codex", "activity": "permission", "project": null, "since": "2026-12-25T04:01:00Z" },
+            ],
         }))
         .await
         .assert_no_content();
@@ -83,6 +86,9 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
     assert_eq!(budi["note"], "lagi ngopi");
     assert_eq!(budi["coding"]["project"], "kairos");
     assert_eq!(budi["claude"]["project"], "kairos");
+    assert_eq!(budi["assistants"][0], budi["claude"]);
+    assert_eq!(budi["assistants"][1]["tool"], "codex");
+    assert!(budi["assistants"][1]["project"].is_null());
     for private in ["online_minutes_today", "tokens_today", "limits"] {
         assert_eq!(budi[private], json!(null), "{private} should stay private");
     }

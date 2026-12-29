@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test';
 
-import { app, claude, coding, music, presence } from '@/lib/sample-presence';
+import { app, assistant, coding, music, presence } from '@/lib/sample-presence';
 import { texts } from '@/lib/text';
 
 const { en, id } = texts;
@@ -12,15 +12,37 @@ describe('headline', () => {
         [presence({ app }), 'Using Firefox.', 'Lagi buka Firefox.'],
         [presence({ coding, app }), 'Coding.', 'Lagi ngoding.'],
         [
-            presence({ coding, claude: claude('working'), music }),
+            presence({ coding, assistants: [assistant('working')], music }),
             'Coding with Claude while listening to music.',
             'Lagi ngoding bareng Claude sambil dengerin musik.',
         ],
-        [presence({ coding, claude: claude('working', 'codex') }), 'Coding with Codex.', 'Lagi ngoding bareng Codex.'],
-        [presence({ state: 'away', music }), 'Away for a bit.', 'Pergi sebentar.'],
-        [presence({ state: 'away', claude: claude('waiting') }), 'Away for a bit.', 'Pergi sebentar.'],
         [
-            presence({ state: 'away', claude: claude('working') }),
+            presence({ coding, assistants: [assistant('working', 'codex')] }),
+            'Coding with Codex.',
+            'Lagi ngoding bareng Codex.',
+        ],
+        [
+            presence({
+                coding,
+                assistants: [assistant('working'), assistant('working'), assistant('permission', 'codex')],
+            }),
+            'Coding with Claude and Codex.',
+            'Lagi ngoding bareng Claude dan Codex.',
+        ],
+        [
+            presence({ state: 'away', assistants: [assistant('working'), assistant('working', 'codex')] }),
+            'Away for a bit, Claude and Codex are still working.',
+            'Pergi sebentar, Claude dan Codex masih kerja.',
+        ],
+        [
+            presence({ state: 'away', assistants: [assistant('working'), assistant('idle', 'codex')] }),
+            'Away for a bit, Claude is still working.',
+            'Pergi sebentar, Claude masih kerja.',
+        ],
+        [presence({ state: 'away', music }), 'Away for a bit.', 'Pergi sebentar.'],
+        [presence({ state: 'away', assistants: [assistant('waiting')] }), 'Away for a bit.', 'Pergi sebentar.'],
+        [
+            presence({ state: 'away', assistants: [assistant('working')] }),
             'Away for a bit, Claude is still working.',
             'Pergi sebentar, Claude masih kerja.',
         ],
@@ -31,7 +53,7 @@ describe('headline', () => {
     });
 
     test('never names a project', () => {
-        const current = presence({ coding, claude: claude('working') });
+        const current = presence({ coding, assistants: [assistant('working')] });
 
         expect(en.headline(current) + id.headline(current)).not.toContain('kairos');
     });

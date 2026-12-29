@@ -249,6 +249,8 @@ pub fn describe_ai(control: &Control) -> Option<String> {
 
     Some(match session.activity {
         Activity::Working => tr!("{tool} is working on {project}", "{tool} lagi kerja di {project}"),
+        Activity::Permission => tr!("{tool} needs permission in {project}", "{tool} minta izin di {project}"),
+        Activity::Idle => tr!("{tool} is idle in {project}", "{tool} lagi jeda di {project}"),
         Activity::Waiting => tr!(
             "{tool} is waiting for an answer in {project}",
             "{tool} nunggu jawaban di {project}"

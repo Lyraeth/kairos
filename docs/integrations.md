@@ -28,7 +28,9 @@ kairos codex install
 
 It adds hooks to `~/.codex/hooks.json` with the same care, and `kairos codex uninstall` removes them. Codex skips new hooks until you trust them, so open Codex afterwards, run `/hooks`, and trust the ones from kairos. Do it again if Codex asks after they change.
 
-The limits and tokens on the page are still only Claude's. When several sessions are active, the page shows one of them, and one that is working goes before one that waits.
+Your page and rooms show a row for each active session, even when several use the same tool. Working sessions appear first in blue. Yellow means the tool is asking for permission. Gray means the session is idle after a response or interruption. A question in a chat response also appears as idle because kairos doesn't read the message.
+
+Each row shows how long the session has been in that state. A session disappears when it ends or after 15 minutes without an update while working, 10 minutes otherwise. Limits and tokens still cover Claude only.
 
 ## GNOME
 

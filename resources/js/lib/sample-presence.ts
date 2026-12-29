@@ -1,4 +1,4 @@
-import type { Presence, Tool } from '@/types/presence';
+import type { Assistant, Presence, Tool } from '@/types/presence';
 
 const since = '2026-12-24T10:00:00Z';
 
@@ -6,7 +6,7 @@ export const coding: Presence['coding'] = { project: 'kairos', is_private: false
 export const music: Presence['music'] = { title: 'Song', artist: null, started_at: null, length_seconds: null };
 export const app: Presence['app'] = { name: 'Firefox', since };
 
-export function claude(activity: 'working' | 'waiting', tool: Tool = 'claude'): Presence['claude'] {
+export function assistant(activity: Assistant['activity'], tool: Tool = 'claude'): Assistant {
     return { tool, activity, project: null, since };
 }
 
@@ -18,7 +18,7 @@ export function presence(changes: Partial<Presence> = {}): Presence {
         online_minutes_today: null,
         note: null,
         coding: null,
-        claude: null,
+        assistants: [],
         limits: null,
         tokens_today: null,
         music: null,

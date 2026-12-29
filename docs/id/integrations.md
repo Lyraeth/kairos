@@ -42,7 +42,9 @@ Perintah ini menambahkan hook ke `~/.codex/hooks.json`, juga dengan izin dan cad
 
 Codex melewati hook baru sampai kamu mempercayainya. Buka Codex, jalankan `/hooks`, lalu percayai hook dari kairos. Ulangi kalau Codex bertanya lagi setelah hook-nya berubah.
 
-Limit dan token di halamanmu tetap hanya milik Claude. Kalau ada beberapa sesi aktif, halamanmu menampilkan satu saja. Sesi yang sedang bekerja didahulukan dari yang sedang menunggu.
+Halamanmu dan room menampilkan satu baris untuk setiap sesi aktif, termasuk beberapa sesi dari AI yang sama. Sesi yang sedang bekerja muncul paling atas dengan latar biru. Kuning berarti AI minta izin. Abu-abu berarti sesi sedang jeda setelah AI selesai menjawab atau berhenti. Kalau AI bertanya lewat chat, statusnya juga jeda karena kairos tidak membaca isi pesan.
+
+Durasi di tiap baris menunjukkan berapa lama sesi berada dalam status itu. Sesi hilang saat berakhir. Kalau tidak ada kabar dari AI, kairos menyembunyikan sesi setelah 15 menit untuk status kerja atau 10 menit untuk status lain. Limit dan token tetap hanya untuk Claude.
 
 ## GNOME {#gnome}
 

@@ -70,6 +70,42 @@ fn backups(home: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+fn preview_lists_every_session_in_activity_order_until_it_ends() {
+    let home = home_with("simultaneous-sessions", None);
+    let record = |tool, id: &str, event: &str| {
+        let input = serde_json::json!({ "session_id": id, "hook_event_name": event, "cwd": "/work/private" });
+        assert!(kairos(&home, "hook", &[tool], &input.to_string()).status.success());
+    };
+    let preview = || {
+        let output = kairos(&home, "preview", &["--room"], "");
+        assert!(output.status.success());
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(!report.to_string().contains("/work/private"));
+        assert!(!report.to_string().contains("session-"));
+        report["assistants"].clone()
+    };
+
+    record("claude", "session-a", "Stop");
+    record("claude", "session-b", "PostToolUse");
+    record("codex", "session-c", "PermissionRequest");
+    fs::write(home.join("kairos/config.toml"), "away_after_minutes = 5").unwrap();
+
+    let sessions = preview();
+    assert_eq!(sessions.as_array().unwrap().len(), 3);
+    assert_eq!(sessions[0]["activity"], "working");
+    assert_eq!(sessions[1]["tool"], "codex");
+    assert_eq!(sessions[1]["activity"], "permission");
+    assert_eq!(sessions[2]["activity"], "idle");
+
+    record("claude", "session-b", "SessionEnd");
+    record("codex", "session-c", "PostToolUse");
+    let sessions = preview();
+    assert_eq!(sessions.as_array().unwrap().len(), 2);
+    assert_eq!(sessions[0]["tool"], "codex");
+    assert_eq!(sessions[0]["activity"], "working");
+}
+
+#[test]
 fn nothing_changes_without_a_yes() {
     let home = home_with("claude-no", Some(ORIGINAL));
 

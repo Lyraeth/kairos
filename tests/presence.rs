@@ -105,6 +105,50 @@ async fn the_public_page_is_offline_until_the_agent_sends(app: Application) {
         .missing("preview");
 }
 
+#[laravel::test(app = app_with_token)]
+async fn the_page_tracks_all_sessions_and_accepts_older_agents(app: Application) {
+    let codex = json!({ "tool": "codex", "activity": "working", "project": "docs", "since": "2026-12-25T04:00:00Z" });
+    let claude = json!({ "tool": "claude", "activity": "waiting", "project": null, "since": "2026-12-25T04:01:00Z" });
+    let idle = json!({ "tool": "claude", "activity": "idle", "project": null, "since": "2026-12-25T04:02:00Z" });
+    let sessions = json!([codex, idle, idle]);
+
+    for (update, expected) in [
+        (
+            json!({ "state": "online", "assistants": sessions, "claude": codex }),
+            sessions,
+        ),
+        (
+            json!({ "state": "away", "assistants": [codex, claude] }),
+            json!([codex, claude]),
+        ),
+        (
+            json!({ "state": "online", "assistants": [idle], "claude": claude }),
+            json!([idle]),
+        ),
+        (json!({ "state": "online", "claude": claude }), json!([claude])),
+        (json!({ "state": "online" }), json!([])),
+    ] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(update)
+            .await
+            .assert_no_content();
+        app.get("/")
+            .await
+            .assert_inertia()
+            .equals("presence.claude", expected[0].clone())
+            .equals("presence.assistants", expected);
+    }
+
+    let mut invalid = claude;
+    invalid["project"] = json!("x".repeat(101));
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({ "state": "online", "assistants": [codex, invalid] }))
+        .await
+        .assert_unprocessable();
+}
+
 #[laravel::test(app = local_app)]
 async fn previews_show_sample_activity_locally(app: Application) {
     app.get("/preview/claude")
@@ -115,6 +159,15 @@ async fn previews_show_sample_activity_locally(app: Application) {
         .equals("presence.claude.tool", "claude")
         .equals("presence.claude.activity", "working")
         .equals("presence.claude.project", "kairos");
+
+    app.get("/preview/assistants")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("presence.assistants.0.tool", "claude")
+        .equals("presence.assistants.1.tool", "codex")
+        .equals("presence.assistants.1.activity", "permission")
+        .equals("presence.assistants.2.activity", "idle");
 }
 
 #[laravel::test]

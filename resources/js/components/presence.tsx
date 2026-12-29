@@ -3,20 +3,84 @@ import type { ReactNode } from 'react';
 import { LanguageSwitch, useText } from '@/components/language';
 import { LanguageIcon, languageName } from '@/components/language-icon';
 import type { Pose } from '@/components/mascot';
-import type { Connection, Text } from '@/lib/text';
-import type { Presence } from '@/types/presence';
+import { Fade, Reveal } from '@/components/motion';
+import { type Connection, type Text, toolNames } from '@/lib/text';
+import type { Assistant, Presence } from '@/types/presence';
 
 export const offline: Omit<Presence, 'profile'> = {
     state: 'offline',
     online_minutes_today: null,
     note: null,
     coding: null,
-    claude: null,
+    assistants: [],
     limits: null,
     tokens_today: null,
     music: null,
     app: null,
 };
+
+const activityColors: Record<Assistant['activity'], string> = {
+    working: 'bg-blue-500/10',
+    permission: 'bg-amber-400/15',
+    waiting: 'bg-amber-400/15',
+    idle: 'bg-neutral-500/10',
+};
+
+interface AssistantRowsProps {
+    assistants: Assistant[];
+    now: string;
+    compact?: boolean;
+}
+
+export function AssistantRows({ assistants, now, compact }: AssistantRowsProps) {
+    const text = useText();
+
+    return (
+        <Reveal value={assistants.length ? assistants : null}>
+            {(sessions) =>
+                sessions.map(({ tool, activity, project, since }, index) => (
+                    <Row
+                        key={`${tool}-${index}`}
+                        id={[tool, activity, project].join()}
+                        label={toolNames[tool]}
+                        compact={compact}
+                        activity={activity}
+                        duration={elapsed(text, since, now)}
+                    >
+                        {text.activities[activity]}
+                        {(!compact || project) && <Detail>{project ?? text.privateProject}</Detail>}
+                    </Row>
+                ))
+            }
+        </Reveal>
+    );
+}
+
+interface RowProps {
+    label: string;
+    /** Changes whenever the content does, but not with the duration. */
+    id?: string;
+    compact?: boolean;
+    activity?: Assistant['activity'];
+    duration?: string;
+    children: ReactNode;
+}
+
+export function Row({ label, id, compact, activity, duration, children }: RowProps) {
+    const layout = compact
+        ? 'grid-cols-[5rem_1fr_auto] py-2.5 text-xs'
+        : 'grid-cols-[5.5rem_1fr_auto] py-4 text-sm sm:grid-cols-[8rem_1fr_auto] sm:px-8';
+
+    return (
+        <dl className={`grid gap-3 border-t px-5 ${layout} ${activity ? activityColors[activity] : ''}`}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className={`min-w-0 wrap-anywhere ${duration ? '' : 'col-span-2'}`}>
+                {id === undefined ? children : <Fade id={id}>{children}</Fade>}
+            </dd>
+            {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
+        </dl>
+    );
+}
 
 export function CodingDetails({ coding }: { coding: NonNullable<Presence['coding']> }) {
     const text = useText();

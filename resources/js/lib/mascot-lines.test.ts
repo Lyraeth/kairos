@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 
 import { linesFor, repliesFor } from '@/lib/mascot-lines';
-import { app, claude, coding, music, presence } from '@/lib/sample-presence';
+import { app, assistant, coding, music, presence } from '@/lib/sample-presence';
 import { texts } from '@/lib/text';
 
 const text = texts.en;
@@ -13,7 +13,7 @@ test('an idle mascot just chats', () => {
 });
 
 test('topics take turns', () => {
-    const lines = linesFor(text, presence({ coding, claude: claude('waiting') }), null, null);
+    const lines = linesFor(text, presence({ coding, assistants: [assistant('waiting')] }), null, null);
 
     expect(lines).toEqual([
         mascotLines.waiting[0],
@@ -26,10 +26,15 @@ test('topics take turns', () => {
 });
 
 test('the mascot names the AI at work', () => {
-    const lines = linesFor(text, presence({ claude: claude('working', 'codex') }), null, null);
+    const lines = linesFor(text, presence({ assistants: [assistant('working', 'codex')] }), null, null);
 
     expect(lines).toContain('Codex types, I supervise');
     expect(lines.join()).not.toContain('Claude');
+});
+
+test('the mascot never asks for an answer after a session stops', () => {
+    const current = presence({ assistants: [assistant('idle')] });
+    expect(linesFor(text, current, null, null)).toEqual(mascotLines.idle);
 });
 
 test('music sounds different while coding', () => {

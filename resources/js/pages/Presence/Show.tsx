@@ -1,15 +1,26 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { LanguageProvider, useText } from '@/components/language';
 import { mascots } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
-import { CodingDetails, Corners, Detail, elapsed, Footer, offline, poseFor, StateDot } from '@/components/presence';
+import {
+    AssistantRows,
+    CodingDetails,
+    Corners,
+    Detail,
+    elapsed,
+    Footer,
+    offline,
+    poseFor,
+    Row,
+    StateDot,
+} from '@/components/presence';
 import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { useLive } from '@/lib/live';
-import { type Text, toolNames } from '@/lib/text';
+import type { Text } from '@/lib/text';
 import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
 
 interface Snapshot {
@@ -26,7 +37,7 @@ interface Props extends Snapshot {
 
 const refreshedProps = ['presence', 'now', 'season'];
 
-const scenarios = ['online', 'coding', 'claude', 'codex', 'private', 'music', 'away', 'offline'];
+const scenarios = ['online', 'coding', 'claude', 'codex', 'assistants', 'private', 'music', 'away', 'offline'];
 
 export default function Show(props: Props) {
     return (
@@ -44,7 +55,8 @@ function PresencePage({ preview = false, ...initial }: Props) {
         refreshedProps,
     );
     const current = connection === 'lost' ? { ...offline, profile: presence.profile } : presence;
-    const { profile, state, online_minutes_today, note, coding, claude, limits, tokens_today, music, app } = current;
+    const { profile, state, online_minutes_today, note, coding, assistants, limits, tokens_today, music, app } =
+        current;
     const shownConnection = preview ? 'live' : connection;
     const shownViewers = shownConnection === 'live' ? (viewers ?? null) : null;
     const headline = note ?? text.headline(current);
@@ -101,18 +113,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
                                 </Row>
                             )}
                         </Reveal>
-                        <Reveal value={claude}>
-                            {(claude) => (
-                                <Row
-                                    label={toolNames[claude.tool]}
-                                    id={[claude.tool, claude.activity, claude.project].join()}
-                                    duration={elapsed(text, claude.since, now)}
-                                >
-                                    {claude.activity === 'working' ? text.working : text.waiting}
-                                    <Detail>{claude.project ?? text.privateProject}</Detail>
-                                </Row>
-                            )}
-                        </Reveal>
+                        <AssistantRows assistants={assistants} now={now} />
                         <Reveal value={limits}>
                             {({ five_hour, seven_day, gained_since_prompt }) => (
                                 <Row label={text.rows.limits} id="limits">
@@ -154,26 +155,6 @@ function PresencePage({ preview = false, ...initial }: Props) {
                 {preview && <PreviewNav mascot={profile.mascot} />}
             </div>
         </>
-    );
-}
-
-interface RowProps {
-    label: string;
-    /** Changes whenever the content does, but not with the duration. */
-    id: string;
-    duration?: string;
-    children: ReactNode;
-}
-
-function Row({ label, id, duration, children }: RowProps) {
-    return (
-        <dl className="grid grid-cols-[5.5rem_1fr_auto] gap-3 border-t px-5 py-4 text-sm sm:grid-cols-[8rem_1fr_auto] sm:px-8">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className={`min-w-0 wrap-anywhere ${duration ? '' : 'col-span-2'}`}>
-                <Fade id={id}>{children}</Fade>
-            </dd>
-            {duration && <dd className="text-muted-foreground tabular-nums">{duration}</dd>}
-        </dl>
     );
 }
 
