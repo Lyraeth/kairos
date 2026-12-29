@@ -10,7 +10,7 @@ use crate::config;
 use crate::language::tr;
 use crate::pace;
 
-/// How much of the Claude subscription is used, as Claude Code last told its status line.
+/// Usage for one AI subscription.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Limits {
     pub five_hour: Option<Window>,
@@ -92,7 +92,7 @@ impl Limits {
         })
     }
 
-    fn at(self, now: Timestamp) -> Option<Self> {
+    pub fn at(self, now: Timestamp) -> Option<Self> {
         let limits = Self {
             five_hour: self.five_hour.filter(|window| window.resets_at > now),
             seven_day: self.seven_day.filter(|window| window.resets_at > now),

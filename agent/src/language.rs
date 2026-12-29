@@ -87,7 +87,7 @@ fn indonesian(help: &str) -> Option<&'static str> {
         "Appear offline and stop sharing" => "Tampil offline dan berhenti mengirim status",
         "Start sharing again" => "Kirim status lagi",
         "Show or hide music" => "Tampilkan atau sembunyikan musik",
-        "Show or hide Claude's limits" => "Tampilkan atau sembunyikan limit Claude",
+        "Show or hide Claude and Codex limits" => "Tampilkan atau sembunyikan limit Claude dan Codex",
         "Show or hide how long you have been online today" => "Tampilkan atau sembunyikan total online hari ini",
         "Show or hide the tokens Claude used today" => "Tampilkan atau sembunyikan token Claude hari ini",
         "Show or hide how many people are watching the page" => {

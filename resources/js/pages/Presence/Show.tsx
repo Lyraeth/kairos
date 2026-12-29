@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { LanguageProvider, useText } from '@/components/language';
+import { LimitRows } from '@/components/limit-rows';
 import { mascots } from '@/components/mascot';
 import { Fade, Reveal } from '@/components/motion';
 import {
@@ -20,8 +21,7 @@ import { TalkingMascot } from '@/components/talking-mascot';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { useLive } from '@/lib/live';
-import type { Text } from '@/lib/text';
-import type { LimitWindow, MascotKind, Presence, Season } from '@/types/presence';
+import type { MascotKind, Presence, Season } from '@/types/presence';
 
 interface Snapshot {
     presence: Presence;
@@ -114,23 +114,7 @@ function PresencePage({ preview = false, ...initial }: Props) {
                             )}
                         </Reveal>
                         <AssistantRows assistants={assistants} now={now} />
-                        <Reveal value={limits}>
-                            {({ five_hour, seven_day, gained_since_prompt }) => (
-                                <Row label={text.rows.limits} id="limits">
-                                    <span className="grid gap-3">
-                                        {five_hour && (
-                                            <Limit
-                                                label={text.fiveHours}
-                                                window={five_hour}
-                                                gained={gained_since_prompt}
-                                                now={now}
-                                            />
-                                        )}
-                                        {seven_day && <Limit label={text.weekly} window={seven_day} now={now} />}
-                                    </span>
-                                </Row>
-                            )}
-                        </Reveal>
+                        <LimitRows claude={limits} codex={current.codex_limits} now={now} />
                         <Reveal value={tokens_today?.processed ? tokens_today : null}>
                             {({ written, processed }) => (
                                 <Row label={text.rows.tokens} id="tokens">
@@ -201,41 +185,6 @@ function SongProgress({ position, length }: { position: number; length: number }
     );
 }
 
-function Limit({
-    label,
-    window,
-    gained,
-    now,
-}: {
-    label: string;
-    window: LimitWindow;
-    gained?: number | null;
-    now: string;
-}) {
-    const text = useText();
-    const { used_percentage, resets_at } = window;
-
-    return (
-        <span className="grid gap-1.5">
-            <span className="flex flex-wrap justify-between gap-x-3">
-                <span className="tabular-nums">
-                    {label} {used_percentage}%
-                    {gained ? <span className="text-muted-foreground"> · {text.gained(gained)}</span> : null}
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                    {text.resets(remaining(text, resets_at, now))}
-                </span>
-            </span>
-            <span aria-hidden="true" className="h-0.5 bg-border">
-                <span
-                    className="block h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-1000"
-                    style={{ transform: `scaleX(${used_percentage / 100})` }}
-                />
-            </span>
-        </span>
-    );
-}
-
 function PreviewNav({ mascot }: { mascot: MascotKind }) {
     const { url } = usePage();
 
@@ -290,14 +239,6 @@ function useSecondsSince(since: string | null, now: string) {
 
 function secondsBetween(since: string | null, now: number) {
     return since === null ? null : Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
-}
-
-function remaining(text: Text, until: string, now: string) {
-    const minutes = Math.floor((Date.parse(until) - Date.parse(now)) / 60_000);
-    const hours = Math.floor(minutes / 60);
-
-    if (minutes < 1) return null;
-    return hours >= 24 ? text.days(Math.floor(hours / 24), hours % 24) : text.duration(minutes);
 }
 
 function clock(seconds: number) {

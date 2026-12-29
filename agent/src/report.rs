@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 use jiff::Timestamp;
 use serde::Serialize;
 
+use crate::codex_limits;
 use crate::config::Config;
 use crate::control::Control;
 use crate::editor::{self, EditorContext, EditorUse};
@@ -30,6 +31,7 @@ pub struct Report {
     /// Older servers only understand the first session.
     claude: Option<Assistant>,
     limits: Option<Limits>,
+    codex_limits: Option<Limits>,
     tokens_today: Option<Tokens>,
     music: Option<Music>,
     app: Option<ActiveApp>,
@@ -68,6 +70,12 @@ enum State {
     Offline,
 }
 
+impl State {
+    fn from_activity(is_idle: bool, music: bool) -> Self {
+        if is_idle && !music { Self::Away } else { Self::Online }
+    }
+}
+
 impl Report {
     pub fn offline() -> Self {
         Self {
@@ -79,6 +87,7 @@ impl Report {
             assistants: Vec::new(),
             claude: None,
             limits: None,
+            codex_limits: None,
             tokens_today: None,
             music: None,
             app: None,
@@ -91,6 +100,7 @@ impl Report {
         let mut shared = Self {
             online_minutes_today: None,
             limits: None,
+            codex_limits: None,
             tokens_today: None,
             shows_viewers: false,
             ..self.clone()
@@ -109,7 +119,7 @@ impl Report {
         shared
     }
 
-    pub fn collect(control: &Control, config: &Config) -> Self {
+    pub fn collect(control: &Control, config: &Config, codex: &mut codex_limits::Reader) -> Self {
         if control.paused {
             return Self {
                 profile: control.profile.clone(),
@@ -117,11 +127,12 @@ impl Report {
             };
         }
 
-        let music = if control.music_hidden { None } else { sensors::music() };
-        let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
-
+        let (music, is_idle) = activity(control, config);
         let mut report = Self::assemble(control, &sessions::active(), music, is_idle);
-        report.add_limits(control, limits::current());
+        if control.shows_limits {
+            report.limits = limits::current();
+            report.codex_limits = codex.current();
+        }
         report.add_today(control, OnlineToday::load());
         report.add_tokens(control, tokens::today());
 
@@ -137,10 +148,6 @@ impl Report {
         if let (Some(music), Some(earlier)) = (&mut self.music, &earlier.music) {
             music.steady(earlier);
         }
-    }
-
-    fn add_limits(&mut self, control: &Control, limits: Option<Limits>) {
-        self.limits = limits.filter(|_| control.shows_limits);
     }
 
     fn add_today(&mut self, control: &Control, today: OnlineToday) {
@@ -212,8 +219,9 @@ impl Report {
         Ok(())
     }
 
-    pub fn describe_state(&self) -> &'static str {
-        match self.state {
+    pub fn describe_state(control: &Control, config: &Config) -> &'static str {
+        let (music, is_idle) = activity(control, config);
+        match State::from_activity(is_idle, music.is_some()) {
             State::Online => "online",
             State::Away => "AFK",
             State::Offline => "offline",
@@ -250,11 +258,7 @@ impl Report {
 
         Self {
             profile: control.profile.clone(),
-            state: if is_idle && music.is_none() {
-                State::Away
-            } else {
-                State::Online
-            },
+            state: State::from_activity(is_idle, music.is_some()),
             online_minutes_today: None,
             note: note.map(Into::into),
             coding: if is_idle {
@@ -270,12 +274,19 @@ impl Report {
             }),
             assistants,
             limits: None,
+            codex_limits: None,
             tokens_today: None,
             music,
             app: None,
             shows_viewers: control.shows_viewers,
         }
     }
+}
+
+fn activity(control: &Control, config: &Config) -> (Option<Music>, bool) {
+    let music = if control.music_hidden { None } else { sensors::music() };
+    let is_idle = sensors::idle_time() >= Duration::from_secs(config.away_after_minutes * 60);
+    (music, is_idle)
 }
 
 impl Coding {
@@ -296,7 +307,6 @@ impl Coding {
 mod tests {
     use super::*;
     use crate::control::Note;
-    use crate::limits::Window;
     use crate::profile::Mascot;
 
     #[test]
@@ -388,27 +398,6 @@ mod tests {
     }
 
     #[test]
-    fn limits_stay_private_until_switched_on() {
-        let limits = Some(Limits {
-            five_hour: Some(Window {
-                used_percentage: 23,
-                resets_at: Timestamp::UNIX_EPOCH,
-            }),
-            seven_day: None,
-            gained_since_prompt: Some(3),
-        });
-        let mut control = Control::default();
-        let mut report = Report::assemble(&control, &[], None, false);
-
-        report.add_limits(&control, limits);
-        assert_eq!(report.limits, None);
-
-        control.shows_limits = true;
-        report.add_limits(&control, limits);
-        assert_eq!(report.limits, limits);
-    }
-
-    #[test]
     fn time_online_stays_private_until_switched_on() {
         let mut control = Control::default();
         let mut report = Report::assemble(&control, &[], None, false);
@@ -492,6 +481,7 @@ mod tests {
         });
         report.online_minutes_today = Some(320);
         report.limits = Some(Limits::default());
+        report.codex_limits = Some(Limits::default());
         report.tokens_today = Some(Tokens::default());
 
         let shared = report.for_rooms(false);
@@ -502,6 +492,7 @@ mod tests {
         assert_eq!(coding.editor.as_deref(), Some("VS Code"));
         assert_eq!(shared.online_minutes_today, None);
         assert_eq!(shared.limits, None);
+        assert_eq!(shared.codex_limits, None);
         assert_eq!(shared.tokens_today, None);
 
         let named = report.for_rooms(true);
@@ -512,6 +503,7 @@ mod tests {
         assert_eq!(named.claude.unwrap().project.as_deref(), Some("kairos"));
         assert_eq!(named.online_minutes_today, None);
         assert_eq!(named.limits, None);
+        assert_eq!(named.codex_limits, None);
         assert_eq!(named.tokens_today, None);
     }
 
@@ -538,6 +530,9 @@ mod tests {
             profile: Some(profile),
             ..Report::offline()
         };
-        assert_eq!(Report::collect(&control, &config), expected);
+        assert_eq!(
+            Report::collect(&control, &config, &mut codex_limits::Reader::default()),
+            expected
+        );
     }
 }

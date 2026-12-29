@@ -14,6 +14,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Axis, Chart, Dataset, GraphType, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 
+use crate::codex_limits;
 use crate::config::Config;
 use crate::control::Control;
 use crate::language::tr;
@@ -21,7 +22,7 @@ use crate::limits::{self, Limits, Window};
 use crate::pace::{self, Pace};
 use crate::status::{self, RunningAgent};
 use crate::today::OnlineToday;
-use crate::{sensors, tokens};
+use crate::{sensors, sessions, tokens};
 
 const REFRESH_EVERY: Duration = Duration::from_secs(3);
 const REDRAW_EVERY: Duration = Duration::from_millis(250);
@@ -29,8 +30,6 @@ const LABEL_WIDTH: usize = 10;
 const TALLEST_CHART: u16 = 12;
 const SHORTEST_CHART: u16 = 6;
 const TWO_COLUMNS_FROM: u16 = 90;
-/// From here on a limit is close enough to stand out.
-const NEARLY_USED_UP: u8 = 80;
 
 /// Everything on the dashboard at one moment. It is only shown in this terminal.
 struct Snapshot {
@@ -40,6 +39,7 @@ struct Snapshot {
     is_connected: bool,
     is_paused: bool,
     limits: Option<Limits>,
+    codex_limits: Option<Limits>,
     shows_limits: bool,
     pace: Option<Pace>,
     rises: Vec<(Timestamp, u8)>,
@@ -55,6 +55,7 @@ struct Dashboard {
     snapshot: Option<Snapshot>,
     problem: Option<String>,
     zone: TimeZone,
+    scroll: u16,
 }
 
 /// Fills the terminal with live stats until `q` or Ctrl+C.
@@ -84,10 +85,11 @@ pub fn show() -> Result<()> {
 
 fn collect_until_closed(requests: &Receiver<Request>, updates: &Sender<Result<Snapshot>>) {
     let mut problem = None;
+    let mut codex = codex_limits::Reader::default();
 
     loop {
         // Requests sent before the dashboard closed still arrive, even when nobody reads the updates...
-        let _ = updates.send(Snapshot::take());
+        let _ = updates.send(Snapshot::take(&mut codex));
         if let Some(error) = problem.take() {
             let _ = updates.send(Err(error));
         }
@@ -113,7 +115,7 @@ impl Request {
 }
 
 impl Snapshot {
-    fn take() -> Result<Self> {
+    fn take(codex: &mut codex_limits::Reader) -> Result<Self> {
         let control = Control::load()?;
         let config = Config::load()?;
         let is_running = RunningAgent::exists()?;
@@ -128,6 +130,7 @@ impl Snapshot {
             is_connected: !config.has_page() || viewers.is_some() || status::server_is_up(&config),
             is_paused: control.paused,
             limits,
+            codex_limits: codex.current(),
             shows_limits: control.shows_limits,
             pace: window.and_then(pace::current),
             rises: window.map(pace::rises).unwrap_or_default(),
@@ -149,15 +152,16 @@ fn now(control: &Control) -> Vec<(String, String)> {
     };
     let music = sensors::music().map_or_else(nothing, |music| shared(!control.music_hidden, music.to_string()));
 
-    vec![
-        ("AI".into(), status::describe_ai(control).unwrap_or_else(nothing)),
+    let mut rows = status::ai_rows(control, &sessions::active());
+    rows.extend([
         (tr!("Music", "Musik"), music),
         (tr!("App", "Aplikasi"), app),
         (
             tr!("Message", "Pesan"),
             status::describe_note(control).unwrap_or_else(nothing),
         ),
-    ]
+    ]);
+    rows
 }
 
 fn today(control: &Control, viewers: Option<usize>) -> Vec<(String, String)> {
@@ -194,6 +198,7 @@ impl Dashboard {
             snapshot: None,
             problem: None,
             zone: TimeZone::system(),
+            scroll: 0,
         }
     }
 
@@ -218,6 +223,14 @@ impl Dashboard {
             if is_quit(key) {
                 return Ok(());
             }
+            if key.kind == KeyEventKind::Press {
+                match key.code {
+                    KeyCode::Down => self.scroll = self.scroll.saturating_add(1),
+                    KeyCode::Up => self.scroll = self.scroll.saturating_sub(1),
+                    KeyCode::Home => self.scroll = 0,
+                    _ => {}
+                }
+            }
             if let (true, Some(snapshot)) = (is_press(key, 'p'), &self.snapshot) {
                 requests.send(Request::SetPaused(!snapshot.is_paused))?;
             }
@@ -235,16 +248,23 @@ impl Dashboard {
         }
     }
 
-    fn draw(&self, frame: &mut Frame, now: Timestamp) {
+    fn draw(&mut self, frame: &mut Frame, now: Timestamp) {
         let [content, footer] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)])
             .horizontal_margin(1)
             .areas(frame.area());
 
-        frame.render_widget(self.footer(), footer);
-        match &self.snapshot {
-            Some(snapshot) => snapshot.draw(frame, content, now, &self.zone),
-            None => frame.render_widget(tr!("Loading...", "Memuat...").dim(), content),
+        let overflow = match &self.snapshot {
+            Some(snapshot) => snapshot.draw(frame, content, now, &self.zone, &mut self.scroll),
+            None => {
+                frame.render_widget(tr!("Loading...", "Memuat...").dim(), content);
+                false
+            }
+        };
+        let mut line = self.footer();
+        if overflow {
+            line.push_span(tr!("   ↑↓ scroll", "   ↑↓ geser"));
         }
+        frame.render_widget(line, footer);
     }
 
     fn footer(&self) -> Line<'static> {
@@ -274,7 +294,7 @@ fn is_quit(key: KeyEvent) -> bool {
 }
 
 impl Snapshot {
-    fn draw(&self, frame: &mut Frame, area: Rect, now: Timestamp, zone: &TimeZone) {
+    fn draw(&self, frame: &mut Frame, area: Rect, now: Timestamp, zone: &TimeZone, scroll: &mut u16) -> bool {
         let limits = self.limit_lines(area.width, now, zone);
         let activity = section(tr!("NOW", "SEKARANG"), &self.now);
         let today = section(tr!("TODAY", "HARI INI"), &self.today);
@@ -286,6 +306,19 @@ impl Snapshot {
         } else {
             height(&activity) + 1 + height(&today)
         };
+        let overflow = (2 + limits_height + lists_height).saturating_sub(area.height);
+        if overflow > 0 {
+            let mut lines = vec![self.header(), Line::default()];
+            lines.extend(limits);
+            lines.push(Line::default());
+            lines.extend(activity);
+            lines.push(Line::default());
+            lines.extend(today);
+            *scroll = (*scroll).min(height(&lines).saturating_sub(area.height));
+            frame.render_widget(Paragraph::new(lines).scroll((*scroll, 0)), area);
+            return true;
+        }
+        *scroll = 0;
         // The chart takes what is left, and gives way in a small terminal...
         let left = area.height.saturating_sub(2 + limits_height + lists_height + 1);
         let window = self.limits.and_then(|limits| limits.five_hour);
@@ -318,6 +351,7 @@ impl Snapshot {
         };
         frame.render_widget(Paragraph::new(activity), first);
         frame.render_widget(Paragraph::new(today), second);
+        false
     }
 
     fn header(&self) -> Line<'static> {
@@ -346,34 +380,29 @@ impl Snapshot {
     }
 
     fn limit_lines(&self, width: u16, now: Timestamp, zone: &TimeZone) -> Vec<Line<'static>> {
-        let mut lines = vec![Line::from(shared(self.shows_limits, tr!("CLAUDE LIMITS", "LIMIT CLAUDE"))).bold()];
-        let Some(limits) = &self.limits else {
-            lines.push(Line::from(tr!(
-                "nothing from the Claude Code status line yet",
-                "belum ada data dari statusline Claude Code"
-            )));
-            return lines;
-        };
-
-        let windows = [
-            (tr!("5-hour", "5 jam"), limits.five_hour),
-            (tr!("weekly", "mingguan"), limits.seven_day),
-        ];
-        for (label, window) in windows {
-            lines.extend(window.map(|window| bar(&label, window, width, now)));
+        let mut lines = Vec::new();
+        if let Some(limits) = &self.limits {
+            lines.push(Line::from(shared(self.shows_limits, tr!("CLAUDE LIMITS", "LIMIT CLAUDE"))).bold());
+            lines.extend(bars(limits, width, now));
+            lines.extend(limits.gained_since_prompt.map(|gained| {
+                Line::from(tr!(
+                    "+{gained}% since the last prompt",
+                    "+{gained}% sejak prompt terakhir"
+                ))
+            }));
+            lines.extend(
+                self.pace
+                    .as_ref()
+                    .map(|pace| Line::from(status::describe_pace(pace, zone))),
+            );
         }
-        lines.extend(limits.gained_since_prompt.map(|gained| {
-            Line::from(tr!(
-                "+{gained}% since the last prompt",
-                "+{gained}% sejak prompt terakhir"
-            ))
-        }));
-        lines.extend(
-            self.pace
-                .as_ref()
-                .map(|pace| Line::from(status::describe_pace(pace, zone))),
-        );
-
+        if let Some(limits) = &self.codex_limits {
+            lines.push(Line::from(shared(self.shows_limits, tr!("CODEX LIMITS", "LIMIT CODEX"))).bold());
+            lines.extend(bars(limits, width, now));
+        }
+        if lines.is_empty() {
+            lines.push(Line::from(tr!("No usage limits reported yet", "Belum ada data limit AI")).dim());
+        }
         lines
     }
 
@@ -390,6 +419,7 @@ impl Snapshot {
             .graph_type(GraphType::Line)
             .data(&line);
         let chart = Chart::new(vec![dataset])
+            .block(ratatui::widgets::Block::new().title(tr!("Claude · 5-hour usage", "Claude · pemakaian 5 jam")))
             .x_axis(
                 Axis::default()
                     .bounds([0.0, pace::WINDOW_LENGTH.as_secs() as f64])
@@ -425,15 +455,25 @@ fn steps(rises: &[(Timestamp, u8)], started_at: Timestamp, now: Timestamp) -> Ve
     line
 }
 
+fn bars(limits: &Limits, width: u16, now: Timestamp) -> impl Iterator<Item = Line<'static>> {
+    [
+        (tr!("5-hour", "5 jam"), limits.five_hour),
+        (tr!("weekly", "mingguan"), limits.seven_day),
+    ]
+    .into_iter()
+    .filter_map(move |(label, window)| Some(bar(&label, window?, width, now)))
+}
+
 fn bar(label: &str, window: Window, width: u16, now: Timestamp) -> Line<'static> {
     let left = Duration::try_from(window.resets_at.duration_since(now)).unwrap_or_default();
     let resets = tr!("resets in {}", "reset {} lagi"; status::describe(left));
-    let length = usize::from(width).saturating_sub(48).clamp(10, 40);
+    // Reserve the same space for every reset time to keep the percentages aligned.
+    let length = usize::from(width).saturating_sub(44).clamp(4, 40);
     let filled = (usize::from(window.used_percentage) * length).div_ceil(100).min(length);
-    let color = if window.used_percentage >= NEARLY_USED_UP {
-        Color::Yellow
-    } else {
-        Color::Reset
+    let color = match window.used_percentage {
+        0..=69 => Color::Green,
+        70..=89 => Color::Yellow,
+        _ => Color::Red,
     };
 
     Line::from(vec![
@@ -487,6 +527,7 @@ mod tests {
                 seven_day: None,
                 gained_since_prompt: Some(2),
             }),
+            codex_limits: None,
             shows_limits: false,
             pace: None,
             rises: vec![(at(60), 5), (at(120), 14)],
@@ -498,10 +539,11 @@ mod tests {
             snapshot: Some(snapshot),
             problem: None,
             zone: TimeZone::UTC,
+            scroll: 0,
         }
     }
 
-    fn drawn(dashboard: &Dashboard, width: u16, height: u16) -> String {
+    fn drawn(dashboard: &mut Dashboard, width: u16, height: u16) -> String {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal.draw(|frame| dashboard.draw(frame, at(180))).unwrap();
 
@@ -510,7 +552,7 @@ mod tests {
 
     #[test]
     fn a_large_terminal_shows_everything() {
-        let screen = drawn(&dashboard(), 100, 30);
+        let screen = drawn(&mut dashboard(), 100, 30);
 
         for text in [
             "Budi · online",
@@ -531,21 +573,94 @@ mod tests {
     }
 
     #[test]
+    fn both_limits_and_all_sessions_are_visible_even_when_not_shared() {
+        use sessions::{Activity, Session, Tool};
+        let mut dashboard = dashboard();
+        let snapshot = dashboard.snapshot.as_mut().unwrap();
+        let session = |tool, activity| Session {
+            tool,
+            activity,
+            project: "/private/client".into(),
+            since: Timestamp::now(),
+            started_at: Timestamp::now(),
+            updated_at: Timestamp::now(),
+        };
+        let sessions = [
+            session(Tool::Codex, Activity::Working),
+            session(Tool::Claude, Activity::Permission),
+            session(Tool::Codex, Activity::Idle),
+        ];
+        snapshot.now = status::ai_rows(&Control::default(), &sessions);
+        snapshot.codex_limits = Some(Limits {
+            five_hour: Some(Window {
+                used_percentage: 90,
+                resets_at: at(300),
+            }),
+            seven_day: Some(Window {
+                used_percentage: 77,
+                resets_at: at(9000),
+            }),
+            gained_since_prompt: None,
+        });
+        let screen = drawn(&mut dashboard, 110, 32);
+        for text in [
+            "CLAUDE LIMITS (private)",
+            "CODEX LIMITS (private)",
+            "90%",
+            "77%",
+            "working",
+            "needs permission",
+            "idle",
+            "Claude · 5-hour usage",
+        ] {
+            assert!(screen.contains(text), "{text} is missing from\n{screen}");
+        }
+        assert!(!screen.contains("client"));
+        assert_eq!(screen.matches("Codex").count(), 2);
+        let screen = drawn(&mut dashboard, 80, 24);
+        assert_eq!(screen.matches("private project").count(), 3);
+
+        assert!(drawn(&mut dashboard, 55, 9).contains("↑↓ scroll"));
+        dashboard.scroll = u16::MAX;
+        let bottom = drawn(&mut dashboard, 55, 9);
+        assert!(bottom.contains("idle"), "{bottom}");
+        assert!(bottom.contains("5h 20m"), "{bottom}");
+    }
+
+    #[test]
+    fn usage_colors_change_at_seventy_and_ninety() {
+        for (used_percentage, color) in [
+            (69, Color::Green),
+            (70, Color::Yellow),
+            (89, Color::Yellow),
+            (90, Color::Red),
+        ] {
+            let window = Window {
+                used_percentage,
+                resets_at: at(300),
+            };
+            let line = bar("5-hour", window, 80, at(180));
+            assert_eq!(line.spans[1].style.fg, Some(color));
+            assert_eq!(line.spans[3].style.fg, Some(color));
+        }
+    }
+
+    #[test]
     fn a_small_terminal_gives_up_the_chart_first() {
-        let screen = drawn(&dashboard(), 60, 14);
+        let screen = drawn(&mut dashboard(), 60, 14);
 
         assert!(!screen.contains("05:00"), "{screen}");
         assert!(screen.contains("Resonance - HOME"), "{screen}");
         assert!(screen.contains("5h 20m"), "{screen}");
 
-        drawn(&dashboard(), 1, 1);
+        drawn(&mut dashboard(), 1, 1);
     }
 
     #[test]
     fn a_problem_keeps_the_last_stats() {
         let mut dashboard = dashboard();
         dashboard.receive(Err(anyhow!("control.json is not valid")));
-        let screen = drawn(&dashboard, 100, 30);
+        let screen = drawn(&mut dashboard, 100, 30);
 
         assert!(screen.contains("control.json is not valid"), "{screen}");
         assert!(screen.contains("Budi · online"), "{screen}");

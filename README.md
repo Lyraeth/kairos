@@ -8,7 +8,7 @@ You host it yourself. An agent on your computer reads what is going on and sends
 
 - File names, window titles, and prompts are never sent.
 - A project shows as private until you allow its name.
-- Claude limits, tokens used, time online, and the viewer count are hidden until you switch them on.
+- Claude and Codex limits, tokens used, time online, and the viewer count are hidden until you switch them on.
 - The page, the commands, and the settings page are in English and Indonesian.
 
 **[Read the documentation](https://lyraeth.github.io/kairos/)** · [Baca dalam bahasa Indonesia](https://lyraeth.github.io/kairos/id/)

@@ -15,7 +15,7 @@ export type Topic =
 
 export type Connection = 'connecting' | 'live' | 'polling' | 'lost';
 
-type Rows = 'coding' | 'limits' | 'tokens' | 'music' | 'app';
+type Rows = 'coding' | 'limits' | 'codexLimits' | 'tokens' | 'music' | 'app';
 
 export const toolNames: Record<Tool, string> = { claude: 'Claude', codex: 'Codex' };
 
@@ -77,6 +77,7 @@ const id: Text = {
     rows: {
         coding: 'Ngoding',
         limits: 'Limit Claude',
+        codexLimits: 'Limit Codex',
         tokens: 'Token Claude',
         music: 'Musik',
         app: 'Aplikasi',
@@ -168,6 +169,7 @@ const en: Text = {
     rows: {
         coding: 'Coding',
         limits: 'Claude limits',
+        codexLimits: 'Codex limits',
         tokens: 'Claude tokens',
         music: 'Music',
         app: 'App',

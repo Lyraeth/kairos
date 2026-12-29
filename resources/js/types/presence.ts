@@ -18,6 +18,13 @@ export interface LimitWindow {
     resets_at: string;
 }
 
+export interface Limits {
+    five_hour: LimitWindow | null;
+    seven_day: LimitWindow | null;
+    /** How many points the 5-hour window rose since the last prompt. */
+    gained_since_prompt: number | null;
+}
+
 export interface Presence {
     profile: { name: string; mascot: MascotKind; hats?: boolean };
     state: 'online' | 'away' | 'offline';
@@ -31,12 +38,8 @@ export interface Presence {
         since: string;
     } | null;
     assistants: Assistant[];
-    limits: {
-        five_hour: LimitWindow | null;
-        seven_day: LimitWindow | null;
-        /** How many points the 5-hour window rose since the last prompt. */
-        gained_since_prompt: number | null;
-    } | null;
+    limits: Limits | null;
+    codex_limits: Limits | null;
     tokens_today: { written: number; processed: number } | null;
     music: { title: string; artist: string | null; started_at: string | null; length_seconds: number | null } | null;
     app: { name: string; since: string } | null;

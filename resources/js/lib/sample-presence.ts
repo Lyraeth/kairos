@@ -20,6 +20,7 @@ export function presence(changes: Partial<Presence> = {}): Presence {
         coding: null,
         assistants: [],
         limits: null,
+        codex_limits: null,
         tokens_today: null,
         music: null,
         app: null,

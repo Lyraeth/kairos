@@ -14,6 +14,7 @@ export const offline: Omit<Presence, 'profile'> = {
     coding: null,
     assistants: [],
     limits: null,
+    codex_limits: null,
     tokens_today: null,
     music: null,
     app: null,

@@ -18,7 +18,7 @@ Menjalankan `kairos init` lagi hanya mengubah nama dan mascot. Server menyimpan 
 | `kairos status --clear` | Hapus pesan status |
 | `kairos preview` | Lihat persis apa yang dikirim. Tambahkan `--room` untuk melihat yang diterima room |
 | `kairos web` | Ubah semua pengaturan di halaman yang hanya bisa dibuka dari komputer ini. Tekan Ctrl+C untuk menutupnya |
-| `kairos dashboard` | Pantau limit, grafik jendela 5 jam, dan statistik lainnya langsung di terminal. Tekan `p` untuk menjeda, `q` untuk keluar |
+| `kairos dashboard` | Pantau semua sesi aktif, limit Claude dan Codex, serta grafik pemakaian Claude selama 5 jam di terminal. Tekan ↑ dan ↓ untuk menggulir, `p` untuk menjeda berbagi, atau `q` untuk keluar |
 | `kairos update` | Ambil versi terbaru, lalu build dan pasang. Tambahkan `--yes` untuk melewati pertanyaan |
 
 ## Halamanmu {#your-page}
@@ -30,7 +30,7 @@ Menjalankan `kairos init` lagi hanya mengubah nama dan mascot. Server menyimpan 
 | `kairos seasons on` / `off` | Pakaikan topi ke mascot saat musim liburan, atau tidak. Topinya muncul pada 20 sampai 26 Desember dan 31 Desember sampai 2 Januari |
 | `kairos language id` | Ganti bahasa perintah dan halaman pengaturan: `en` (bawaan) atau `id`. Pengunjung memilih bahasanya sendiri di halamanmu |
 | `kairos music on` / `off` | Tampilkan atau sembunyikan musik |
-| `kairos limits on` / `off` | Tampilkan atau sembunyikan limit 5 jam dan mingguan Claude, serta kenaikan limit 5 jam sejak prompt terakhir. Awalnya tersembunyi |
+| `kairos limits on` / `off` | Tampilkan atau sembunyikan limit 5 jam dan mingguan Claude dan Codex di halamanmu. Awalnya kedua limit tersembunyi |
 | `kairos today on` / `off` | Tampilkan atau sembunyikan lama online hari ini. Awalnya tersembunyi, dan hari sebelumnya tidak pernah disimpan |
 | `kairos tokens on` / `off` | Tampilkan atau sembunyikan token yang dipakai Claude Code hari ini. Jumlahnya dihitung dari transkrip di komputer ini. Awalnya tersembunyi |
 | `kairos viewers on` / `off` | Tampilkan atau sembunyikan jumlah orang yang melihat halamanmu. Tiap tab yang terbuka ikut dihitung. Awalnya tersembunyi, tapi kamu selalu bisa melihatnya di `kairos status` |

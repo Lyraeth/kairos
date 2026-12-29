@@ -254,7 +254,39 @@ async fn the_page_shows_claude_limits(app: Application) {
         .equals("presence.limits.five_hour.used_percentage", 23)
         .equals("presence.limits.five_hour.resets_at", "2026-12-23T04:44:36Z")
         .equals("presence.limits.seven_day", json!(null))
-        .equals("presence.limits.gained_since_prompt", 3);
+        .equals("presence.limits.gained_since_prompt", 3)
+        .equals("presence.codex_limits", json!(null));
+}
+
+#[laravel::test(app = app_with_token)]
+async fn codex_limits_are_validated_and_shared_independently_of_claude(app: Application) {
+    let window = |used| json!({ "used_percentage": used, "resets_at": "2026-12-25T04:00:00Z" });
+    for claude in [json!(null), json!({ "five_hour": window(18) })] {
+        app.put("/api/presence")
+            .token("test-token")
+            .json(json!({
+                "state": "online",
+                "limits": claude,
+                "codex_limits": { "five_hour": window(93), "seven_day": window(73) },
+            }))
+            .await
+            .assert_no_content();
+        let page = app.get("/").await;
+        let inertia = page.assert_inertia();
+        if claude.is_null() {
+            inertia.equals("presence.limits", json!(null));
+        } else {
+            inertia.equals("presence.limits.five_hour", window(18));
+        }
+        page.assert_inertia()
+            .equals("presence.codex_limits.five_hour", window(93))
+            .equals("presence.codex_limits.seven_day", window(73));
+    }
+    app.put("/api/presence")
+        .token("test-token")
+        .json(json!({ "state": "online", "codex_limits": { "seven_day": window(101) } }))
+        .await
+        .assert_unprocessable();
 }
 
 #[laravel::test(app = app_with_token)]

@@ -6,7 +6,7 @@ Your page is public, so Kairos shares little until you ask it to share more. Run
 
 - File names, window titles, and prompts
 - The names of projects and apps you haven't allowed
-- How fast you are using Claude's limits, which only `kairos status` tells you
+- How fast you are using Claude's limits, shown only in `kairos status` and `kairos dashboard`
 
 ## Hidden until you allow it
 
@@ -14,7 +14,7 @@ Your page is public, so Kairos shares little until you ask it to share more. Run
 | --- | --- |
 | A project's name | `kairos project add` |
 | An app's name | `kairos app add`, or `kairos app auto on` for all of them |
-| Claude's limits | `kairos limits on` |
+| Claude and Codex limits | `kairos limits on` |
 | Tokens used today | `kairos tokens on` |
 | Time online today | `kairos today on` |
 | How many people are watching | `kairos viewers on` |

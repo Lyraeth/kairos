@@ -10,7 +10,7 @@ Data ini tetap di komputermu:
 
 - nama file, judul jendela, dan prompt
 - nama project dan aplikasi yang belum kamu izinkan
-- perkiraan kapan limit Claude kamu habis, yang hanya tampil di `kairos status`
+- perkiraan kapan limit Claude kamu habis, yang hanya tampil di `kairos status` dan `kairos dashboard`
 
 ## Tersembunyi sampai kamu izinkan {#hidden-until-you-allow-it}
 
@@ -18,7 +18,7 @@ Data ini tetap di komputermu:
 | --- | --- |
 | Nama project | `kairos project add` |
 | Nama aplikasi | `kairos app add`, atau `kairos app auto on` untuk semuanya |
-| Limit Claude | `kairos limits on` |
+| Limit Claude dan Codex | `kairos limits on` |
 | Token yang dipakai hari ini | `kairos tokens on` |
 | Lama online hari ini | `kairos today on` |
 | Jumlah orang yang melihat halamanmu | `kairos viewers on` |

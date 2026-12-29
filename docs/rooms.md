@@ -42,7 +42,7 @@ The running agent starts sending within seconds of joining. The first time, `kai
 
 The browser remembers the rooms it opened and lists them at `/rooms`, which is also the front page of a server that only hosts rooms.
 
-Members see what your page shows, except Claude's limits and tokens, and your time online. Project names stay private too, until you run `kairos project rooms on` to show the ones you allowed. `kairos preview --room` prints exactly that, `kairos pause` hides you in rooms too, and `kairos leave office` takes you out. The server saves the members' names and mascots, but never what they do.
+Members see what your page shows, except AI limits, Claude tokens, and your time online. Project names stay private too, until you run `kairos project rooms on` to show the ones you allowed. `kairos preview --room` prints exactly that, `kairos pause` hides you in rooms too, and `kairos leave office` takes you out. The server saves the members' names and mascots, but never what they do.
 
 ## Manage rooms
 

@@ -45,6 +45,7 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
             "note": "lagi ngopi",
             "online_minutes_today": 320,
             "tokens_today": { "written": 1, "processed": 2 },
+            "codex_limits": { "five_hour": { "used_percentage": 78, "resets_at": "2026-12-25T04:00:00Z" } },
             "limits": { "five_hour": null, "seven_day": null, "gained_since_prompt": 3 },
             "coding": {
                 "project": "kairos",
@@ -89,7 +90,7 @@ async fn members_see_each_other_but_not_private_details(app: Application) -> lar
     assert_eq!(budi["assistants"][0], budi["claude"]);
     assert_eq!(budi["assistants"][1]["tool"], "codex");
     assert!(budi["assistants"][1]["project"].is_null());
-    for private in ["online_minutes_today", "tokens_today", "limits"] {
+    for private in ["online_minutes_today", "tokens_today", "limits", "codex_limits"] {
         assert_eq!(budi[private], json!(null), "{private} should stay private");
     }
 

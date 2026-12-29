@@ -1,8 +1,7 @@
 use std::collections::HashMap;
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::fs;
 use std::mem;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use anyhow::Result;
@@ -13,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config;
 use crate::sessions::Tool;
+use crate::transcripts;
 
 /// Tokens Claude Code used today on this computer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -112,51 +112,25 @@ impl TokenCounter {
             };
         }
 
-        for (transcript, length) in transcripts_since(&self.transcripts, today) {
-            // One unreadable transcript shouldn't hide the others...
-            let _ = self.read(transcript, length);
-        }
+        let start = today
+            .to_zoned_datetime(TimeZone::system())
+            .and_then(SystemTime::try_from)
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        let offsets = mem::take(&mut self.offsets);
+        self.offsets = transcripts::read_new(&self.transcripts, start, offsets, |line| {
+            let Ok(entry) = serde_json::from_slice::<Entry>(line) else {
+                return;
+            };
+            if entry.timestamp.to_zoned_datetime(TimeZone::system()).date() == today {
+                let key = (entry.message.id, entry.request_id);
+                self.messages.insert(key, entry.message.usage.into());
+            }
+        });
 
         self.messages.values().fold(Tokens::default(), |total, tokens| Tokens {
             written: total.written + tokens.written,
             processed: total.processed + tokens.processed,
         })
-    }
-
-    fn read(&mut self, transcript: PathBuf, length: u64) -> Result<()> {
-        let mut offset = self.offsets.get(&transcript).copied().unwrap_or(0);
-        if offset == length {
-            return Ok(());
-        }
-        if offset > length {
-            offset = 0;
-        }
-
-        let mut file = File::open(&transcript)?;
-        file.seek(SeekFrom::Start(offset))?;
-        let mut lines = BufReader::new(file);
-        let mut line = Vec::new();
-
-        // A line without its ending is still being written, so it waits for the next time...
-        while lines.read_until(b'\n', &mut line)? > 0 && line.ends_with(b"\n") {
-            offset += line.len() as u64;
-            self.add(&line);
-            line.clear();
-        }
-        self.offsets.insert(transcript, offset);
-
-        Ok(())
-    }
-
-    fn add(&mut self, line: &[u8]) {
-        let Ok(entry) = serde_json::from_slice::<Entry>(line) else {
-            return;
-        };
-
-        if entry.timestamp.to_zoned_datetime(TimeZone::system()).date() == self.date {
-            let key = (entry.message.id, entry.request_id);
-            self.messages.insert(key, entry.message.usage.into());
-        }
     }
 }
 
@@ -172,36 +146,6 @@ impl From<Usage> for Tokens {
     }
 }
 
-/// Transcripts changed since the day started, with their length. Subagents have theirs in subfolders.
-fn transcripts_since(folder: &Path, day: Date) -> Vec<(PathBuf, u64)> {
-    let start = day
-        .to_zoned_datetime(TimeZone::system())
-        .and_then(SystemTime::try_from)
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-    let mut found = Vec::new();
-    let mut folders = vec![folder.to_path_buf()];
-
-    while let Some(folder) = folders.pop() {
-        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-            let path = entry.path();
-            let Ok(details) = entry.metadata() else {
-                continue;
-            };
-
-            if details.is_dir() {
-                folders.push(path);
-            } else if details.is_file()
-                && path.extension().is_some_and(|extension| extension == "jsonl")
-                && details.modified().is_ok_and(|modified| modified >= start)
-            {
-                found.push((path, details.len()));
-            }
-        }
-    }
-
-    found
-}
-
 fn path() -> Result<PathBuf> {
     Ok(config::directory()?.join("claude-tokens.json"))
 }
@@ -209,7 +153,9 @@ fn path() -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::File;
     use std::io::Write;
+    use std::path::Path;
 
     fn line(id: &str, timestamp: Timestamp, output: u64) -> String {
         let entry = serde_json::json!({

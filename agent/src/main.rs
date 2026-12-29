@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod autostart;
+mod codex_limits;
 mod config;
 mod control;
 mod dashboard;
@@ -21,6 +22,7 @@ mod sessions;
 mod status;
 mod today;
 mod tokens;
+mod transcripts;
 #[cfg_attr(windows, path = "update_windows.rs")]
 mod update;
 mod web;
@@ -79,7 +81,7 @@ enum Command {
     Resume,
     /// Show or hide music
     Music { visibility: Visibility },
-    /// Show or hide Claude's limits
+    /// Show or hide Claude and Codex limits
     Limits { action: LimitsAction },
     /// Show or hide how long you have been online today
     Today { visibility: Visibility },
@@ -347,7 +349,7 @@ fn main() -> Result<()> {
         Command::Dashboard => dashboard::show(),
         Command::Preview { room } => {
             let control = Control::load()?;
-            let mut report = Report::collect(&control, &Config::load()?);
+            let mut report = Report::collect(&control, &Config::load()?, &mut codex_limits::Reader::default());
             if room {
                 report = report.for_rooms(control.names_projects_in_rooms);
             }
@@ -576,6 +578,7 @@ fn run(config: &Config) -> Result<()> {
     let mut today = OnlineToday::load();
     let mut checked_at = Instant::now();
     let mut tokens = TokenCounter::new()?;
+    let mut codex = codex_limits::Reader::default();
     let mut counted_at: Option<Instant> = None;
     let mut rooms = Rooms::default();
 
@@ -587,9 +590,10 @@ fn run(config: &Config) -> Result<()> {
 
         // An unreadable control file may be hiding a pause, so share nothing...
         let control = Control::load();
-        let mut report = control
-            .as_ref()
-            .map_or_else(|_| Report::offline(), |control| Report::collect(control, config));
+        let mut report = control.as_ref().map_or_else(
+            |_| Report::offline(),
+            |control| Report::collect(control, config, &mut codex),
+        );
         if let Some((last, _)) = &sent {
             report.steady(last);
         }
@@ -697,7 +701,7 @@ fn send_saved(control: &Control) -> Result<()> {
 fn send(control: &Control) -> Result<()> {
     let config = Config::load()?;
 
-    Report::collect(control, &config).send(&config)
+    Report::collect(control, &config, &mut codex_limits::Reader::default()).send(&config)
 }
 
 fn remind_if_paused(control: &Control) {

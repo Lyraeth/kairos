@@ -221,3 +221,47 @@ fn a_symlinked_settings_file_stays_linked() {
             .contains("SessionEnd")
     );
 }
+
+#[test]
+fn both_limits_are_private_by_default_and_never_sent_to_rooms() {
+    let home = home_with("shared-limits", None);
+    let config = home.join("kairos");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("config.toml"), "away_after_minutes = 5").unwrap();
+    let now = jiff::Timestamp::now();
+    let reset = now.as_second() + 3600;
+    let claude = serde_json::json!({"rate_limits":{"five_hour":{"used_percentage":25,"resets_at":reset}}});
+    assert!(
+        kairos(&home, "limits", &["record"], &claude.to_string())
+            .status
+            .success()
+    );
+    fs::create_dir_all(home.join("sessions")).unwrap();
+    let event = serde_json::json!({
+        "type":"event_msg", "timestamp":now, "payload":{"type":"token_count","info":"private",
+            "rate_limits":{"primary":{"window_minutes":300,"used_percent":93,"resets_at":reset}}
+        }
+    });
+    fs::write(home.join("sessions/secret.jsonl"), format!("{event}\n")).unwrap();
+    let preview = |args: &[&str]| {
+        let output = kairos(&home, "preview", args, "");
+        assert!(output.status.success());
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(!report.to_string().contains("secret"));
+        assert!(!report.to_string().contains("private"));
+        report
+    };
+
+    let hidden = |report: Value| {
+        assert!(report["limits"].is_null());
+        assert!(report["codex_limits"].is_null());
+    };
+    hidden(preview(&[]));
+    fs::write(config.join("control.json"), r#"{"shows_limits":true}"#).unwrap();
+    let page = preview(&[]);
+    assert_eq!(page["limits"]["five_hour"]["used_percentage"], 25);
+    assert_eq!(page["codex_limits"]["five_hour"]["used_percentage"], 93);
+    hidden(preview(&["--room"]));
+    fs::write(config.join("control.json"), r#"{"shows_limits":true,"paused":true}"#).unwrap();
+    hidden(preview(&[]));
+}

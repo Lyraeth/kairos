@@ -44,7 +44,13 @@ Codex melewati hook baru sampai kamu mempercayainya. Buka Codex, jalankan `/hook
 
 Halamanmu dan room menampilkan satu baris untuk setiap sesi aktif, termasuk beberapa sesi dari AI yang sama. Sesi yang sedang bekerja muncul paling atas dengan latar biru. Kuning berarti AI minta izin. Abu-abu berarti sesi sedang jeda setelah AI selesai menjawab atau berhenti. Kalau AI bertanya lewat chat, statusnya juga jeda karena kairos tidak membaca isi pesan.
 
-Durasi di tiap baris menunjukkan berapa lama sesi berada dalam status itu. Sesi hilang saat berakhir. Kalau tidak ada kabar dari AI, kairos menyembunyikan sesi setelah 15 menit untuk status kerja atau 10 menit untuk status lain. Limit dan token tetap hanya untuk Claude.
+Durasi di tiap baris menunjukkan berapa lama sesi berada dalam status itu. Sesi hilang saat berakhir. Kalau tidak ada kabar dari AI, kairos menyembunyikan sesi setelah 15 menit untuk status kerja atau 10 menit untuk status lain.
+
+### Limit Codex {#codex-limits}
+
+Kairos membaca data pemakaian 5 jam dan mingguan terbaru dari catatan sesi di `$CODEX_HOME/sessions` (biasanya `~/.codex/sessions`). Semua sesi Codex memakai satu kelompok limit. Setelah reset, limit baru muncul lagi saat Codex melaporkan pemakaian. Grafik dan jumlah token tetap khusus Claude.
+
+Dashboard terminal menampilkan limit yang tersedia meski kamu tidak membagikannya. Kalau kamu sudah mengaktifkan `kairos limits on` sebelum pembaruan ini, persentase dan waktu reset Claude dan Codex akan tampil di halamanmu. Room tidak menerima data ini. Warna batang berubah dari hijau ke kuning saat pemakaian mencapai 70%, lalu merah saat mencapai 90%.
 
 ## GNOME {#gnome}
 

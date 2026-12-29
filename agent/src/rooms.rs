@@ -237,8 +237,8 @@ pub fn join(server: &str, code: &str) -> Result<()> {
     println!(
         "{}",
         tr!(
-            "Its members see your name, mascot, status message, music, app, and whether you code or work with an AI, but no Claude limits or tokens, or time online. Project names stay private unless you run `kairos project rooms on`. Check it with `kairos preview --room`.",
-            "Anggotanya melihat nama, mascot, pesan status, musik, aplikasi, dan apakah kamu lagi ngoding atau kerja bareng AI, tapi tidak limit dan token Claude, atau total online. Nama project tetap privat kecuali kamu jalankan `kairos project rooms on`. Cek dengan `kairos preview --room`."
+            "Its members see your name, mascot, status message, music, app, and whether you code or work with an AI, but no AI limits, tokens, or time online. Project names stay private unless you run `kairos project rooms on`. Check it with `kairos preview --room`.",
+            "Anggotanya melihat nama, mascot, pesan status, musik, aplikasi, dan apakah kamu lagi ngoding atau kerja bareng AI, tapi tidak melihat limit AI, token, atau total waktu online. Nama project tetap privat kecuali kamu jalankan `kairos project rooms on`. Cek dengan `kairos preview --room`."
         )
     );
     println!(

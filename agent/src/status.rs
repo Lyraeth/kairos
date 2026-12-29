@@ -8,6 +8,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use crate::codex_limits;
 use crate::config::{self, Config};
 use crate::control::Control;
 use crate::language::tr;
@@ -158,10 +159,12 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
             },
         },
     );
-    row("AI", describe_ai(control).unwrap_or_else(nothing));
+    for (label, description) in ai_rows(control, &sessions::active()) {
+        row(label, description);
+    }
     let limits = limits::current();
     row(
-        tr!("Limits", "Limit"),
+        tr!("Claude use", "Limit Claude"),
         match limits {
             None => tr!(
                 "nothing from the Claude Code status line yet",
@@ -173,6 +176,13 @@ pub fn print(control: &Control, config: &Config) -> Result<()> {
     );
     if let Some(pace) = limits.and_then(|limits| pace::current(limits.five_hour?)) {
         row(tr!("Pace", "Laju"), describe_pace(&pace, &TimeZone::system()));
+    }
+    if let Some(codex) = codex_limits::Reader::default().current() {
+        let usage = describe_limits(&codex);
+        row(
+            tr!("Codex use", "Limit Codex"),
+            if control.shows_limits { usage } else { hidden(usage) },
+        );
     }
     let tokens = tokens::today();
     let used = tr!(
@@ -238,24 +248,31 @@ pub fn describe_note(control: &Control) -> Option<String> {
     })
 }
 
-/// What the AI session on the page is doing.
-pub fn describe_ai(control: &Control) -> Option<String> {
-    let sessions = sessions::active();
-    let session = sessions.first()?;
-    let tool = session.tool.name();
-    let project = control
-        .project_name(&session.project)
-        .map_or_else(|| tr!("private project", "project privat"), Into::into);
+pub fn ai_rows(control: &Control, sessions: &[sessions::Session]) -> Vec<(String, String)> {
+    if sessions.is_empty() {
+        return vec![("AI".into(), tr!("none", "tidak ada"))];
+    }
 
-    Some(match session.activity {
-        Activity::Working => tr!("{tool} is working on {project}", "{tool} lagi kerja di {project}"),
-        Activity::Permission => tr!("{tool} needs permission in {project}", "{tool} minta izin di {project}"),
-        Activity::Idle => tr!("{tool} is idle in {project}", "{tool} lagi jeda di {project}"),
-        Activity::Waiting => tr!(
-            "{tool} is waiting for an answer in {project}",
-            "{tool} nunggu jawaban di {project}"
-        ),
-    })
+    let now = Timestamp::now();
+    sessions
+        .iter()
+        .map(|session| {
+            let project = control
+                .project_name(&session.project)
+                .map_or_else(|| tr!("private project", "project privat"), Into::into);
+            let activity = match session.activity {
+                Activity::Working => tr!("working", "lagi kerja"),
+                Activity::Permission => tr!("needs permission", "minta izin"),
+                Activity::Idle => tr!("idle", "lagi jeda"),
+                Activity::Waiting => tr!("waiting for an answer", "nunggu jawaban"),
+            };
+            let elapsed = describe(Duration::try_from(now.duration_since(session.since)).unwrap_or_default());
+            (
+                session.tool.name().into(),
+                format!("{activity} · {elapsed} · {project}"),
+            )
+        })
+        .collect()
 }
 
 pub fn visible_state(running: bool, control: &Control, config: &Config) -> String {
@@ -270,11 +287,11 @@ pub fn visible_state(running: bool, control: &Control, config: &Config) -> Strin
         );
     }
 
-    Report::collect(control, config).describe_state().into()
+    Report::describe_state(control, config).into()
 }
 
 fn row(label: impl Display, value: impl Display) {
-    println!("{label:<11}{value}");
+    println!("{label:<12} {value}");
 }
 
 pub fn server_is_up(config: &Config) -> bool {

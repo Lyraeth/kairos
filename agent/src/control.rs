@@ -57,7 +57,7 @@ pub struct Control {
     pub profile: Option<Profile>,
     pub paused: bool,
     pub music_hidden: bool,
-    /// Shows how much of the Claude subscription is used.
+    /// Shows Claude and Codex usage limits on the public page.
     pub shows_limits: bool,
     /// Shows how long the owner has been online today.
     pub shows_today: bool,

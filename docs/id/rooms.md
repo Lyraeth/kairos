@@ -52,7 +52,7 @@ Browsermu mengingat room yang pernah dibuka dan menampilkan daftarnya di `/rooms
 
 ### Yang dilihat anggota lain {#what-members-see}
 
-Anggota melihat isi halamanmu, kecuali limit dan token Claude serta lama online kamu. Nama project juga tetap privat. Server menyimpan nama dan mascot anggota, tapi tidak pernah menyimpan aktivitasnya.
+Anggota melihat isi halamanmu, kecuali limit AI, token Claude, dan lama online kamu. Nama project juga tetap privat. Server menyimpan nama dan mascot anggota, tapi tidak pernah menyimpan aktivitasnya.
 
 | Perintah | Kegunaan |
 | --- | --- |

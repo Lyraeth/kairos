@@ -30,7 +30,13 @@ It adds hooks to `~/.codex/hooks.json` with the same care, and `kairos codex uni
 
 Your page and rooms show a row for each active session, even when several use the same tool. Working sessions appear first in blue. Yellow means the tool is asking for permission. Gray means the session is idle after a response or interruption. A question in a chat response also appears as idle because kairos doesn't read the message.
 
-Each row shows how long the session has been in that state. A session disappears when it ends or after 15 minutes without an update while working, 10 minutes otherwise. Limits and tokens still cover Claude only.
+Each row shows how long the session has been in that state. A session disappears when it ends or after 15 minutes without an update while working, 10 minutes otherwise.
+
+### Codex limits
+
+Kairos reads the latest 5-hour and weekly usage from local Codex session logs under `$CODEX_HOME/sessions` (usually `~/.codex/sessions`). Each window appears once across all sessions and disappears at reset until Codex reports again. The chart and token counts still cover Claude only.
+
+The terminal dashboard shows available limits even when they are private. The same `kairos limits on` setting shares both tools’ percentages and reset times on your page, including if you turned it on before this update. Rooms never receive them. Bars turn yellow at 70% and red at 90%.
 
 ## GNOME
 

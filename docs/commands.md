@@ -13,7 +13,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos status "having coffee" --for 30m` | Set a status message; `kairos status --clear` removes it |
 | `kairos preview` | Print exactly what is being sent; `--room` prints what rooms get |
 | `kairos web` | Change every setting on a page only this computer can open, until Ctrl+C |
-| `kairos dashboard` | Watch your limits, a chart of the 5-hour window, and the rest of your stats live in the terminal, with `p` to pause and `q` to quit |
+| `kairos dashboard` | See every active session, Claude and Codex limits, and Claude’s 5-hour usage chart in the terminal. Use ↑ and ↓ to scroll, `p` to pause sharing, and `q` to quit |
 | `kairos update` | Get the newest version, and build and install it; `--yes` skips the question |
 
 ## Your page
@@ -25,7 +25,7 @@ Running `kairos init` again changes only the name and mascot. The server keeps b
 | `kairos seasons off` / `kairos seasons on` | Stop or let the mascot wear a hat on 20–26 December and 31 December–2 January |
 | `kairos language id` | Change the language of the commands and settings page: `en`, the default, or `id`. Visitors choose their own on the page |
 | `kairos music off` / `kairos music on` | Hide or show music |
-| `kairos limits on` / `kairos limits off` | Show or hide Claude's 5-hour and weekly limits on the page, and how much the 5-hour one rose since your last prompt; hidden at first |
+| `kairos limits on` / `kairos limits off` | Show or hide the 5-hour and weekly limits for both Claude and Codex on your page. Both are hidden by default |
 | `kairos today on` / `kairos today off` | Show or hide how long you have been online today; hidden at first, and earlier days are never kept |
 | `kairos tokens on` / `kairos tokens off` | Show or hide how many tokens Claude Code used today, added up from its transcripts on this computer; hidden at first |
 | `kairos viewers on` / `kairos viewers off` | Show or hide how many people are watching the page, counting every open tab; hidden at first, and `kairos status` always tells you |

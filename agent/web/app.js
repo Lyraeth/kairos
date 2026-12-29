@@ -40,7 +40,7 @@ const indonesian = {
         'Halaman tampil offline, cuma nama dan mascot yang terlihat',
     Music: 'Musik',
     'Title, artist, and position in the song': 'Judul, artis, dan posisi lagu',
-    "Claude's limits": 'Limit Claude',
+    'Claude and Codex limits': 'Limit Claude dan Codex',
     '5-hour and weekly use': 'Pemakaian 5 jam dan mingguan',
     "Claude's tokens today": 'Token Claude hari ini',
     'How many were written and processed': 'Jumlah yang ditulis dan diproses',

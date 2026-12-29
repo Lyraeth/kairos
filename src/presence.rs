@@ -227,6 +227,7 @@ pub struct Presence {
     pub claude: Option<Assistant>,
     /// Only sent when the owner switched it on.
     pub limits: Option<Limits>,
+    pub codex_limits: Option<Limits>,
     /// Only sent when the owner switched it on.
     pub tokens_today: Option<Tokens>,
     pub music: Option<Music>,
@@ -402,7 +403,7 @@ pub struct Tokens {
     pub processed: u64,
 }
 
-/// How much of the Claude subscription is used.
+/// Usage for one AI subscription.
 #[laravel::input]
 #[derive(Clone, Serialize)]
 pub struct Limits {
@@ -466,6 +467,7 @@ impl Presence {
         Self {
             online_minutes_today: None,
             limits: None,
+            codex_limits: None,
             tokens_today: None,
             shows_viewers: None,
             ..self
@@ -511,6 +513,18 @@ impl Presence {
                 ..Self::quiet(State::Online)
             },
             Scenario::Assistants => Self {
+                limits: Some(limits()),
+                codex_limits: Some(Limits {
+                    five_hour: Some(LimitWindow {
+                        used_percentage: 92,
+                        resets_at: minutes_ago(-87),
+                    }),
+                    seven_day: Some(LimitWindow {
+                        used_percentage: 76,
+                        resets_at: minutes_ago(-8100),
+                    }),
+                    gained_since_prompt: None,
+                }),
                 coding: Some(coding(Some("kairos"), 25)),
                 assistants: vec![
                     claude(Activity::Working, Some("kairos"), 4),
@@ -574,6 +588,7 @@ impl Presence {
             assistants: Vec::new(),
             claude: None,
             limits: None,
+            codex_limits: None,
             tokens_today: None,
             music: None,
             app: None,
